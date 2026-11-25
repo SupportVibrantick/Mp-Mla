@@ -119,18 +119,53 @@ const isCustomDomainAccess = (): boolean => {
   if (typeof window === "undefined") return false;
   const host = window.location.hostname.toLowerCase();
   const searchParams = new URLSearchParams(window.location.search);
+  // Explicit preview parameter override
   if (searchParams.has("domain")) return true;
-  // If localhost or local network IP, it's the admin portal
+
+  // Local development / private IP ranges
   if (
     host === "localhost" ||
     host === "127.0.0.1" ||
     host.startsWith("192.168.") ||
-    host.startsWith("10.")
+    host.startsWith("10.") ||
+    host.endsWith(".local")
   ) {
     return false;
   }
+
+  // Known platform & admin infrastructure domains (always load SaaS dashboard/login, never tenant website)
+  const platformDomain = (
+    import.meta.env.VITE_PLATFORM_DOMAIN || "mp.mla.vibrantick.org"
+  ).toLowerCase().trim();
+
+  const reservedHosts = [
+    "mp.mla.vibrantick.org",
+    "admin.mp.mla.vibrantick.org",
+    "api-mp-mla.vibrantick.org",
+    "domains.mp.mla.vibrantick.org",
+    "mla.vibrantick.org",
+    "vibrantick.org",
+    platformDomain,
+    `app.${platformDomain}`,
+    `admin.${platformDomain}`,
+    `api.${platformDomain}`,
+    `domains.${platformDomain}`,
+  ];
+
+  if (reservedHosts.includes(host)) {
+    return false;
+  }
+
   // Admin / SaaS management subdomains
-  if (host.startsWith("app.") || host.startsWith("admin.")) return false;
+  if (
+    host.startsWith("app.") ||
+    host.startsWith("admin.") ||
+    host.startsWith("portal.") ||
+    host.startsWith("dashboard.")
+  ) {
+    return false;
+  }
+
   return true;
 };
 

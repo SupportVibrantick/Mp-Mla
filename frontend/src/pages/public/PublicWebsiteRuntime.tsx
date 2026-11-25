@@ -29,12 +29,31 @@ export const PublicWebsiteRuntime: React.FC = () => {
     currentHost === "localhost" ||
     currentHost === "127.0.0.1" ||
     currentHost.startsWith("192.168.") ||
-    currentHost.startsWith("10.");
+    currentHost.startsWith("10.") ||
+    currentHost.endsWith(".local");
 
-  // If domain is passed as query param or host is a custom domain:
+  const platformDomain = (
+    import.meta.env.VITE_PLATFORM_DOMAIN || "mp.mla.vibrantick.org"
+  ).toLowerCase().trim();
+
+  const isPlatformHost =
+    isLocalhost ||
+    currentHost === "mp.mla.vibrantick.org" ||
+    currentHost === "admin.mp.mla.vibrantick.org" ||
+    currentHost === "api-mp-mla.vibrantick.org" ||
+    currentHost === "domains.mp.mla.vibrantick.org" ||
+    currentHost === "mla.vibrantick.org" ||
+    currentHost === "vibrantick.org" ||
+    currentHost === platformDomain ||
+    currentHost.startsWith("app.") ||
+    currentHost.startsWith("admin.") ||
+    currentHost.startsWith("portal.") ||
+    currentHost.startsWith("dashboard.");
+
+  // If domain is passed as query param or host is a genuine custom domain:
   const resolvedDomain =
     domainParam ||
-    (!slug && !websiteIdParam && !isLocalhost ? currentHost : undefined);
+    (!slug && !websiteIdParam && !isPlatformHost ? currentHost : undefined);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -44,6 +63,11 @@ export const PublicWebsiteRuntime: React.FC = () => {
 
   useEffect(() => {
     const fetchSite = async () => {
+      if (!slug && !websiteIdParam && !resolvedDomain) {
+        setError("Please provide a website slug, ID, or custom domain.");
+        setLoading(false);
+        return;
+      }
       try {
         setLoading(true);
         setError(null);

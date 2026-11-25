@@ -89,6 +89,7 @@ export default function PublicFacilityDetailPage() {
   const [inchargeDialog, setInchargeDialog] = useState(false);
   const [editingIncharge, setEditingIncharge] = useState<any>(null);
   const [inchargeForm, setInchargeForm] = useState({ ...emptyIncharge });
+  const [inchargeErrors, setInchargeErrors] = useState<Record<string, string>>({});
 
   const inst = res?.data;
 
@@ -129,8 +130,6 @@ export default function PublicFacilityDetailPage() {
     await deleteMut.mutateAsync(inst.id);
     navigate("/public-facilities");
   };
-
-  const [inchargeErrors, setInchargeErrors] = useState<Record<string, string>>({});
 
   const openAddIncharge = () => {
     setEditingIncharge(null);
