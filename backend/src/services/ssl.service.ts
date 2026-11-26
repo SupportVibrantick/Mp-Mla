@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import fs from "node:fs/promises";
 import path from "node:path";
+import dns from "node:dns/promises";
 import prisma from "../lib/prisma.js";
 import { normalizeDomain } from "../utils/domain.js";
 
@@ -44,8 +45,14 @@ export async function provisionDomainSsl(
   const cleanDomain = normalizeDomain(domainRecord.domain);
 
   // Must be verified before SSL can be issued
+  const platformDomain = (
+    process.env.PLATFORM_DOMAIN || "mp.mla.vibrantick.org"
+  ).toLowerCase().trim();
+
   const isPlatformSubdomain =
-    cleanDomain.endsWith(".mpmla.in") || cleanDomain.endsWith(".mpmla.com");
+    cleanDomain.endsWith(`.${platformDomain}`) ||
+    cleanDomain.endsWith(".mpmla.in") ||
+    cleanDomain.endsWith(".mpmla.com");
 
   if (!domainRecord.isVerified && !isPlatformSubdomain) {
     throw new Error(
@@ -91,13 +98,71 @@ export async function provisionDomainSsl(
     };
   }
 
-  // Production Ubuntu/Linux Certbot Execution
+  // Production Ubuntu/Linux Certbot & Nginx Execution
   try {
-    const wwwDomain = cleanDomain.startsWith("www.")
+    // Only include www subdomain if it actually resolves in DNS
+    let includeWww = false;
+    const wwwCandidate = cleanDomain.startsWith("www.")
       ? cleanDomain
       : `www.${cleanDomain}`;
 
-    // Execute certbot with strict argument whitelist (no shell interpolation)
+    if (wwwCandidate !== cleanDomain) {
+      try {
+        const wwwIps = await dns.resolve4(wwwCandidate);
+        if (wwwIps && wwwIps.length > 0) {
+          includeWww = true;
+        }
+      } catch {
+        includeWww = false;
+      }
+    }
+
+    const domainList = [cleanDomain];
+    if (includeWww) {
+      domainList.push(wwwCandidate);
+    }
+    const serverNameDirective = domainList.join(" ");
+
+    const confDir = "/etc/nginx/sites-available";
+    const confEnabledDir = "/etc/nginx/sites-enabled";
+    const confFile = `custom-${cleanDomain}.conf`;
+    const confPath = path.join(confDir, confFile);
+    const confEnabledPath = path.join(confEnabledDir, confFile);
+    const frontendDist = process.env.FRONTEND_DIST_PATH || "/root/Mp-Mla/frontend/dist";
+    const backendPort = process.env.PORT || "3011";
+
+    // Step 1: Create initial HTTP Nginx server block so Certbot HTTP-01 challenge succeeds
+    const initialHttpConfig = `
+server {
+    listen 80;
+    server_name ${serverNameDirective};
+    root ${frontendDist};
+    index index.html;
+
+    location /.well-known/acme-challenge/ {
+        root ${frontendDist};
+        try_files $uri =404;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}
+`;
+    await fs.writeFile(confPath, initialHttpConfig.trim(), "utf-8");
+    try {
+      await fs.symlink(confPath, confEnabledPath);
+    } catch (symlinkErr: any) {
+      if (symlinkErr.code !== "EEXIST") {
+        console.warn(`[SSL Service] Symlink warning for ${cleanDomain}:`, symlinkErr.message);
+      }
+    }
+
+    // Verify syntax and reload nginx
+    await execFileAsync("nginx", ["-t"]);
+    await execFileAsync("systemctl", ["reload", "nginx"]);
+
+    // Step 2: Execute certbot with strictly verified domains
     const certbotArgs = [
       "certonly",
       "--nginx",
@@ -105,15 +170,50 @@ export async function provisionDomainSsl(
       "--agree-tos",
       "--email",
       certEmail,
-      "-d",
-      cleanDomain,
-      "-d",
-      wwwDomain,
+      ...domainList.flatMap((d) => ["-d", d]),
     ];
 
-    const { stdout, stderr } = await execFileAsync("certbot", certbotArgs, {
+    await execFileAsync("certbot", certbotArgs, {
       timeout: 120000, // 2-minute timeout
     });
+
+    // Step 3: Write complete HTTPS Nginx config for this custom domain
+    const fullHttpsConfig = `
+server {
+    listen 80;
+    server_name ${serverNameDirective};
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name ${serverNameDirective};
+
+    ssl_certificate /etc/letsencrypt/live/${cleanDomain}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${cleanDomain}/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers on;
+
+    root ${frontendDist};
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:${backendPort};
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection 'upgrade';
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+`;
+    await fs.writeFile(confPath, fullHttpsConfig.trim(), "utf-8");
 
     // Test nginx configuration
     await execFileAsync("nginx", ["-t"]);
@@ -169,9 +269,12 @@ export async function removeDomainSslAndNginx(domain: string): Promise<void> {
     return;
   }
   const cleanDomain = normalizeDomain(domain);
-  const confPath = path.join("/etc/nginx/mp-mla-custom-domains", `${cleanDomain}.conf`);
+  const confFile = `custom-${cleanDomain}.conf`;
+  const confPath = path.join("/etc/nginx/sites-available", confFile);
+  const confEnabledPath = path.join("/etc/nginx/sites-enabled", confFile);
   try {
-    await fs.unlink(confPath);
+    await fs.unlink(confEnabledPath).catch(() => {});
+    await fs.unlink(confPath).catch(() => {});
     await execFileAsync("nginx", ["-t"]);
     await execFileAsync("systemctl", ["reload", "nginx"]);
   } catch (err: any) {
