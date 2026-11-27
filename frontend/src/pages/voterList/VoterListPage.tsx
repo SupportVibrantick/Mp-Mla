@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import * as XLSX from "xlsx";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { MainLayout } from "@/components/layout/MainLayout";
@@ -253,6 +253,9 @@ export default function VoterListPage() {
   const [bulkRawText, setBulkRawText] = useState("");
   const [bulkProgress, setBulkProgress] = useState(0);
   const [bulkResult, setBulkResult] = useState<any>(null);
+  const [activeBulkJobId, setActiveBulkJobId] = useState<string | null>(null);
+  const [isBulkProcessing, setIsBulkProcessing] = useState(false);
+  const pollTimerRef = useRef<any>(null);
 
   // ─── Family & Household State ──────────────────────────────
   const [selectedFamilyVoter, setSelectedFamilyVoter] = useState<any>(null);
@@ -674,19 +677,34 @@ export default function VoterListPage() {
   const bulkMutation = useMutation({
     mutationFn: (payload: any) => voterListApi.bulkUpload(payload),
     onSuccess: (res) => {
-      queryClient.invalidateQueries({ queryKey: ["voters"] });
-      queryClient.invalidateQueries({ queryKey: ["voter-stats"] });
-      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-      queryClient.invalidateQueries({ queryKey: ["demographics"] });
-      queryClient.invalidateQueries({ queryKey: ["wards"] });
-      setBulkResult(res.data.data);
-      setBulkProgress(100);
-      toast({
-        title: "Bulk Upload Complete",
-        description: res.data.message,
-      });
+      const jobData = res.data?.data;
+      const jobId = jobData?.jobId || jobData?.id;
+      if (jobId) {
+        setActiveBulkJobId(jobId);
+        setIsBulkProcessing(true);
+        setBulkProgress(15);
+        startPollingJob(jobId);
+        toast({
+          title: "File Queued",
+          description: "Batch processing started in background queue. Tracking progress live...",
+        });
+      } else {
+        queryClient.invalidateQueries({ queryKey: ["voters"] });
+        queryClient.invalidateQueries({ queryKey: ["voter-stats"] });
+        queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+        queryClient.invalidateQueries({ queryKey: ["demographics"] });
+        queryClient.invalidateQueries({ queryKey: ["wards"] });
+        setBulkResult(res.data.data);
+        setBulkProgress(100);
+        setIsBulkProcessing(false);
+        toast({
+          title: "Bulk Upload Complete",
+          description: res.data.message,
+        });
+      }
     },
     onError: (err: any) => {
+      setIsBulkProcessing(false);
       setBulkProgress(0);
       toast({
         title: "Bulk Upload Failed",
@@ -696,6 +714,59 @@ export default function VoterListPage() {
       });
     },
   });
+
+  function startPollingJob(jobId: string) {
+    if (pollTimerRef.current) clearInterval(pollTimerRef.current);
+
+    pollTimerRef.current = setInterval(async () => {
+      try {
+        const res = await voterListApi.getBulkJob(jobId);
+        const job = res.data?.data;
+        if (!job) return;
+
+        setBulkResult(job);
+
+        if (job.totalRows && job.totalRows > 0) {
+          const pct = Math.min(
+            99,
+            Math.max(10, Math.round((job.processedRows / job.totalRows) * 100))
+          );
+          setBulkProgress(pct);
+        } else if (job.processedRows > 0) {
+          setBulkProgress(Math.min(95, 20 + Math.round(Math.log10(job.processedRows + 1) * 15)));
+        }
+
+        if (["COMPLETED", "COMPLETED_WITH_ERRORS", "FAILED"].includes(job.status)) {
+          if (pollTimerRef.current) clearInterval(pollTimerRef.current);
+          setIsBulkProcessing(false);
+          setActiveBulkJobId(null);
+          setBulkProgress(100);
+
+          queryClient.invalidateQueries({ queryKey: ["voters"] });
+          queryClient.invalidateQueries({ queryKey: ["voter-stats"] });
+          queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+          queryClient.invalidateQueries({ queryKey: ["demographics"] });
+          queryClient.invalidateQueries({ queryKey: ["wards"] });
+
+          toast({
+            title: job.status === "FAILED" ? "Bulk Upload Failed" : "Bulk Upload Finished",
+            description:
+              job.summary ||
+              `Processed ${job.processedRows} voters (${job.successCount} added, ${job.duplicateCount} duplicates, ${job.failedCount} failed).`,
+            variant: job.status === "FAILED" ? "destructive" : "default",
+          });
+        }
+      } catch (err: any) {
+        // Continue polling on transient network hiccup
+      }
+    }, 1500);
+  }
+
+  useEffect(() => {
+    return () => {
+      if (pollTimerRef.current) clearInterval(pollTimerRef.current);
+    };
+  }, []);
 
   // ─── Handlers ────────────────────────────────────────────
   function resetForm() {
@@ -835,46 +906,28 @@ export default function VoterListPage() {
     if (!bulkFile && !bulkRawText.trim()) {
       toast({
         title: "No Data",
-        description: "Please choose a CSV file or paste CSV content",
+        description: "Please choose an Excel (.xlsx) / CSV file or paste CSV content",
         variant: "destructive",
       });
       return;
     }
 
-    setBulkProgress(25);
+    setBulkProgress(10);
     setBulkResult(null);
-
-    let rows: any[] = [];
-    let fileName = bulkFile ? bulkFile.name : "manual_paste.csv";
+    setIsBulkProcessing(true);
 
     if (bulkFile) {
-      const nameLower = bulkFile.name.toLowerCase();
-      if (nameLower.endsWith(".xlsx") || nameLower.endsWith(".xls")) {
-        const arrayBuffer = await bulkFile.arrayBuffer();
-        const workbook = XLSX.read(arrayBuffer, { type: "array" });
-        const firstSheet = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[firstSheet];
-        rows = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
-      } else {
-        const text = await bulkFile.text();
-        rows = parseCSVToRows(text);
-      }
+      // Stream raw file directly via multipart FormData (0 browser memory overhead, scalable to 1M+ rows)
+      const formData = new FormData();
+      formData.append("file", bulkFile);
+      formData.append("fileName", bulkFile.name);
+      bulkMutation.mutate(formData);
     } else if (bulkRawText.trim()) {
-      rows = parseCSVToRows(bulkRawText);
-    }
-
-    if (rows.length === 0) {
-      setBulkProgress(0);
-      toast({
-        title: "Parsing Error",
-        description: "Could not parse any valid data rows from the CSV file",
-        variant: "destructive",
+      bulkMutation.mutate({
+        csvText: bulkRawText.trim(),
+        fileName: "manual_paste.csv",
       });
-      return;
     }
-
-    setBulkProgress(50);
-    bulkMutation.mutate({ fileName, rows });
   }
 
   async function handleDownloadSampleTemplate() {
@@ -2345,14 +2398,27 @@ export default function VoterListPage() {
               </div>
             )}
 
-            {/* Progress Bar */}
-            {bulkMutation.isPending && (
-              <div className="space-y-1.5 py-2">
-                <div className="flex justify-between text-xs font-medium">
-                  <span>Processing & Ingesting Batches...</span>
-                  <span>{bulkProgress}%</span>
+            {/* Progress Bar & Real-time Queue Tracking */}
+            {(bulkMutation.isPending || isBulkProcessing) && (
+              <div className="space-y-1.5 py-2 bg-emerald-50/50 dark:bg-emerald-950/20 p-3 rounded-xl border border-emerald-200/60 dark:border-emerald-800/40">
+                <div className="flex justify-between items-center text-xs font-medium text-emerald-900 dark:text-emerald-200">
+                  <span className="flex items-center gap-1.5 font-semibold">
+                    <RefreshCw className="h-3.5 w-3.5 animate-spin text-emerald-600" />
+                    {bulkResult?.status === "VALIDATING"
+                      ? "Validating Reference Wards & Rules..."
+                      : bulkResult?.status === "PROCESSING"
+                      ? `Streaming & Ingesting Chunks (${bulkResult?.processedRows || 0} rows processed)`
+                      : "Enqueuing batch to background worker..."}
+                  </span>
+                  <span className="font-mono font-bold">{bulkProgress}%</span>
                 </div>
-                <Progress value={bulkProgress} className="h-2" />
+                <Progress value={bulkProgress} className="h-2.5 bg-emerald-100" />
+                <div className="text-[11px] text-muted-foreground flex justify-between">
+                  <span>Queue Engine: BullMQ Redis Worker</span>
+                  {bulkResult?.totalRows ? (
+                    <span>Total: {Number(bulkResult.totalRows).toLocaleString()} rows</span>
+                  ) : null}
+                </div>
               </div>
             )}
 
@@ -2447,14 +2513,16 @@ export default function VoterListPage() {
             <Button
               onClick={handleProcessBulkUpload}
               disabled={
-                bulkMutation.isPending || (!bulkFile && !bulkRawText.trim())
+                bulkMutation.isPending ||
+                isBulkProcessing ||
+                (!bulkFile && !bulkRawText.trim())
               }
               className="bg-emerald-600 hover:bg-emerald-700 text-white"
             >
-              {bulkMutation.isPending && (
+              {(bulkMutation.isPending || isBulkProcessing) && (
                 <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
               )}
-              Start Batch Upload
+              {isBulkProcessing ? "Ingesting..." : "Start Batch Upload"}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -1,4 +1,7 @@
 import { Router, Request, Response, NextFunction } from "express";
+import multer from "multer";
+import path from "path";
+import fs from "fs";
 import { requirePermission } from "../../../middleware/permission.js";
 import { validate } from "../../../middleware/validate.js";
 import { createUploader, getUploadPath } from "../../../lib/upload.js";
@@ -25,6 +28,24 @@ import { exportVoters, downloadSampleExcel } from "./export.js";
 import familyRouter from "./family.js";
 
 const voterUploader = createUploader("voters");
+
+const bulkUploadDir = path.join(process.cwd(), "uploads", "bulk-voters");
+if (!fs.existsSync(bulkUploadDir)) {
+  fs.mkdirSync(bulkUploadDir, { recursive: true });
+}
+
+const bulkFileUploader = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, bulkUploadDir),
+    filename: (_req, file, cb) => {
+      const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
+      const ext = path.extname(file.originalname);
+      cb(null, `bulk-${uniqueSuffix}${ext}`);
+    },
+  }),
+  limits: { fileSize: 150 * 1024 * 1024 }, // Up to 150MB
+});
+
 const router = Router();
 
 // ─── Upload Voter / Family Member Photo Endpoint ────────
@@ -91,6 +112,7 @@ router.get(
 router.post(
   "/bulk",
   requirePermission("voter_list", "create"),
+  bulkFileUploader.single("file"),
   bulkUploadVoters,
 );
 

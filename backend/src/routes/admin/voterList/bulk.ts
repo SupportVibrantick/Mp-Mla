@@ -1,18 +1,12 @@
 import { Request, Response, NextFunction } from "express";
+import fs from "fs";
+import path from "path";
 import prisma from "../../../lib/prisma.js";
 import { requireTenantId } from "../../../utils/tenant.js";
-import {
-  createAuditLog,
-  getRequestMeta,
-} from "../../../middleware/auditLog.js";
-import {
-  sendAdminNotification,
-  buildActivityEmailHtml,
-} from "../../../lib/email.js";
-import { VoterGender, VoterLeaning, Prisma } from "@prisma/client";
-import logger from "../../../utils/logger.js";
-import { syncVoterDemographics } from "./demographicsSync.js";
+import { enqueueVoterBulkJob } from "../../../queues/voterBulkQueue.js";
 import { assertCanCreateVoters } from "../../../lib/quota.js";
+import { VoterGender, VoterLeaning } from "@prisma/client";
+import logger from "../../../utils/logger.js";
 
 // ══════════════════════════════════════════════════════════
 // CONSTANTS
@@ -165,414 +159,96 @@ export async function bulkUploadVoters(
 ): Promise<void> {
   try {
     const tenantId = requireTenantId(req);
-    const rawRows: any[] = req.body.rows || req.body;
-    const fileName = req.body.fileName || "bulk_upload";
+    let filePath: string | undefined;
+    let fileName = "bulk_upload";
+    let rawRows: any[] | undefined;
+    let estimatedTotal = 0;
 
-    if (!Array.isArray(rawRows) || rawRows.length === 0) {
+    // 1. Check if multipart file uploaded
+    if (req.file) {
+      filePath = req.file.path;
+      fileName = req.file.originalname;
+    } else if (
+      req.body.csvText &&
+      typeof req.body.csvText === "string" &&
+      req.body.csvText.trim()
+    ) {
+      const bulkDir = path.join(process.cwd(), "uploads", "bulk-voters");
+      if (!fs.existsSync(bulkDir)) {
+        fs.mkdirSync(bulkDir, { recursive: true });
+      }
+      const tempFileName = `bulk-paste-${Date.now()}.csv`;
+      filePath = path.join(bulkDir, tempFileName);
+      fs.writeFileSync(filePath, req.body.csvText, "utf-8");
+      fileName = req.body.fileName || tempFileName;
+    } else {
+      const candidateRows = req.body.rows || req.body;
+      if (Array.isArray(candidateRows) && candidateRows.length > 0) {
+        rawRows = candidateRows;
+        fileName = req.body.fileName || "bulk_upload.json";
+        estimatedTotal = rawRows.length;
+        await assertCanCreateVoters(tenantId, rawRows.length);
+      }
+    }
+
+    if (!filePath && (!rawRows || rawRows.length === 0)) {
       res.status(400).json({
         success: false,
         message:
-          "Request body must contain a non-empty 'rows' array (or be a JSON array).",
+          "No data provided. Please upload an Excel/CSV file or send a valid 'rows' array.",
       });
       return;
     }
 
-    // Check voter quota before starting bulk upload
-    await assertCanCreateVoters(tenantId, rawRows.length);
-
-    // ─── 1. Create BulkUploadJob ──────────────────────────
+    // 2. Create BulkUploadJob with status PENDING
     const job = await prisma.bulkUploadJob.create({
       data: {
         tenantId,
         module: "voters",
         fileName: safeString(fileName) || "bulk_upload",
-        totalRows: rawRows.length,
-        status: "VALIDATING",
+        totalRows: estimatedTotal,
+        processedRows: 0,
+        successCount: 0,
+        duplicateCount: 0,
+        failedCount: 0,
+        status: "PENDING",
         startedAt: new Date(),
         uploadedById: req.user?.id || null,
         uploadedByName: req.user?.name || "Unknown",
       },
     });
 
-    // ─── 2. Pre-fetch lookup maps (single queries) ────────
-    const [allWards, allAreas, existingVoterIds] = await Promise.all([
-      prisma.ward.findMany({
-        where: { tenantId },
-        select: { id: true, wardNumber: true, name: true },
-      }),
-      prisma.wardArea.findMany({
-        where: { ward: { tenantId } },
-        select: { id: true, wardId: true, name: true },
-      }),
-      prisma.voter.findMany({
-        where: { tenantId },
-        select: { voterIdNumber: true },
-      }),
-    ]);
-
-    const wardByNumber = new Map(allWards.map((w) => [w.wardNumber, w]));
-    const wardByName = new Map(allWards.map((w) => [w.name.toLowerCase(), w]));
-    const areaByWardAndName = new Map(
-      allAreas.map((a) => [`${a.wardId}__${a.name.toLowerCase()}`, a.id]),
-    );
-    const existingIds = new Set(existingVoterIds.map((v) => v.voterIdNumber));
-
-    // ─── 3. Validate all rows ─────────────────────────────
-    const errors: RowError[] = [];
-    const preValidRows: any[] = [];
-    const validRows: ValidatedVoter[] = [];
-    const seenInBatch = new Set<string>(); // Track duplicates within this batch
-    let duplicateCount = 0;
-
-    // Update job status to PROCESSING
-    await prisma.bulkUploadJob.update({
-      where: { id: job.id },
-      data: { status: "PROCESSING" },
+    // 3. Enqueue job to BullMQ / background queue runner
+    await enqueueVoterBulkJob({
+      jobId: job.id,
+      tenantId,
+      filePath,
+      rawRows,
+      fileName,
+      userId: req.user?.id,
+      userName: req.user?.name,
     });
 
-    for (let i = 0; i < rawRows.length; i++) {
-      const row = rawRows[i];
-      const rowIndex = i + 1; // 1-indexed for user-facing errors
-
-      // Required: voterIdNumber
-      const voterIdNumber = safeString(
-        getRowValue(
-          row,
-          "voterIdNumber",
-          "voterId",
-          "epicNo",
-          "epicNumber",
-          "voter_id_number",
-        ),
-      );
-      if (!voterIdNumber) {
-        errors.push({
-          rowIndex,
-          error: "Missing required field: voterIdNumber (EPIC number)",
-        });
-        continue;
-      }
-
-      // Check duplicate within this batch
-      if (seenInBatch.has(voterIdNumber)) {
-        errors.push({
-          rowIndex,
-          voterIdNumber,
-          error: "Duplicate voterIdNumber within this upload batch",
-        });
-        duplicateCount++;
-        continue;
-      }
-
-      // Check against existing database records
-      if (existingIds.has(voterIdNumber)) {
-        errors.push({
-          rowIndex,
-          voterIdNumber,
-          error: "Voter ID already exists in the database",
-        });
-        duplicateCount++;
-        continue;
-      }
-
-      seenInBatch.add(voterIdNumber);
-
-      // Required: name
-      const name = safeString(
-        getRowValue(row, "name", "voterName", "voter_name", "fullname"),
-      );
-      if (!name) {
-        errors.push({
-          rowIndex,
-          voterIdNumber,
-          field: "name",
-          error: "Missing required field: name",
-        });
-        continue;
-      }
-
-      // Required: gender
-      const rawGender = getRowValue(row, "gender", "sex");
-      const gender = normalizeGender(rawGender);
-      if (!gender) {
-        errors.push({
-          rowIndex,
-          voterIdNumber,
-          field: "gender",
-          error: `Invalid gender: "${rawGender || ""}". Expected: MALE/M, FEMALE/F, or TRANSGENDER/T`,
-        });
-        continue;
-      }
-
-      // Required: wardNumber (resolve to wardId)
-      const rawWardNumber = getRowValue(
-        row,
-        "wardNumber",
-        "wardNo",
-        "ward_number",
-        "ward",
-      );
-      let wardId: string | null = null;
-
-      if (
-        rawWardNumber !== undefined &&
-        rawWardNumber !== null &&
-        rawWardNumber !== ""
-      ) {
-        const wNum = parseInt(String(rawWardNumber), 10);
-        if (!isNaN(wNum)) {
-          const ward = wardByNumber.get(wNum);
-          wardId = ward?.id || null;
-        }
-        // Try by name if number lookup failed
-        if (!wardId) {
-          const nameStr = String(rawWardNumber).trim().toLowerCase();
-          const ward = wardByName.get(nameStr);
-          wardId = ward?.id || null;
-        }
-      }
-
-      if (!wardId) {
-        errors.push({
-          rowIndex,
-          voterIdNumber,
-          field: "wardNumber",
-          error: `Ward "${rawWardNumber || ""}" not found. Provide a valid ward number or name.`,
-        });
-        continue;
-      }
-
-      // Optional: wardAreaName → resolve to wardAreaId
-      const rawWardAreaName = getRowValue(
-        row,
-        "wardAreaName",
-        "wardArea",
-        "ward_area_name",
-      );
-      let wardAreaId: string | null = null;
-      if (rawWardAreaName) {
-        const areaName = String(rawWardAreaName).trim().toLowerCase();
-        wardAreaId = areaByWardAndName.get(`${wardId}__${areaName}`) || null;
-      }
-
-      // Build validated record
-      const validatedPartial = {
-        tenantId,
-        wardId,
-        wardAreaId,
-        voterIdNumber,
-        slNo:
-          safeInt(
-            getRowValue(row, "slNo", "serialNo", "sl_no", "sno", "srno"),
-          ) ?? null,
-        sectionNo:
-          safeInt(getRowValue(row, "sectionNo", "section_no", "section")) ??
-          null,
-        boothNo:
-          safeInt(getRowValue(row, "boothNo", "booth_no", "booth")) ?? null,
-        name,
-        relativeName:
-          safeString(
-            getRowValue(
-              row,
-              "relativeName",
-              "guardianName",
-              "fatherName",
-              "husbandName",
-            ),
-          ) || null,
-        relationType: normalizeRelationType(
-          getRowValue(row, "relationType", "relation"),
-        ),
-        gender,
-        age: safeInt(getRowValue(row, "age")) ?? null,
-        houseNo:
-          safeString(getRowValue(row, "houseNo", "hNo", "house_no")) || null,
-        address: safeString(getRowValue(row, "address", "fullAddress")) || null,
-        locality:
-          safeString(getRowValue(row, "locality", "area", "colony")) || null,
-        phone:
-          safeString(getRowValue(row, "phone", "mobile", "contact")) || null,
-        bloodGroup:
-          safeString(
-            getRowValue(row, "bloodGroup", "blood_group", "bloodGroup"),
-          ) || null,
-        isDisabled: normalizeBoolean(
-          getRowValue(row, "isDisabled", "disabled", "is_disabled"),
-        ),
-        isOurVoter: normalizeBoolean(
-          getRowValue(row, "isOurVoter", "ourVoter", "is_our_voter", "our_voter", "supporter"),
-        ) || ["OUR_VOTER", "SUPPORTER"].includes(normalizeVoterLeaning(getRowValue(row, "voterLeaning", "leaning", "politicalLeaning", "political_leaning"))),
-        voterLeaning: normalizeVoterLeaning(
-          getRowValue(row, "voterLeaning", "leaning", "politicalLeaning", "political_leaning"),
-        ),
-        voterCadreNotes:
-          safeString(
-            getRowValue(row, "voterCadreNotes", "cadreNotes", "cadre_notes", "notes", "remarks"),
-          ) || null,
-        uploadBatchId: job.id,
-      };
-
-      preValidRows.push(validatedPartial);
-    }
-
-    // Assign application numbers
-    if (preValidRows.length > 0) {
-      const appNumbers = await generateApplicationNumberBatch(
-        tenantId,
-        preValidRows.length,
-      );
-      for (let i = 0; i < preValidRows.length; i++) {
-        validRows.push({
-          ...preValidRows[i],
-          applicationNumber: appNumbers[i],
-          forcePasswordChange: true,
-        });
-      }
-    }
-
-    // ─── 4. Batch insert valid rows using createMany ──────
-    let successCount = 0;
-    const batchErrors: RowError[] = [];
-
-    if (validRows.length > 0) {
-      // Split into chunks of BATCH_SIZE
-      for (let i = 0; i < validRows.length; i += BATCH_SIZE) {
-        const chunk = validRows.slice(i, i + BATCH_SIZE);
-        const chunkStart = i;
-
-        try {
-          const result = await prisma.voter.createMany({
-            data: chunk,
-            skipDuplicates: true, // Extra safety for race conditions
-          });
-
-          successCount += result.count;
-
-          // If some were skipped (race condition duplicates)
-          const skippedInChunk = chunk.length - result.count;
-          if (skippedInChunk > 0) {
-            duplicateCount += skippedInChunk;
-          }
-        } catch (err: any) {
-          logger.error(
-            `Bulk voter upload batch failed (rows ${chunkStart + 1}-${chunkStart + chunk.length}): ${err.message}`,
-          );
-          for (let j = 0; j < chunk.length; j++) {
-            batchErrors.push({
-              rowIndex: chunkStart + j + 1,
-              voterIdNumber: chunk[j].voterIdNumber,
-              error: `Batch insert failed: ${err.message}`,
-            });
-          }
-        }
-
-        // Update progress
-        await prisma.bulkUploadJob.update({
-          where: { id: job.id },
-          data: {
-            processedRows: Math.min(i + BATCH_SIZE, validRows.length),
-          },
-        });
-      }
-    }
-
-    // Merge all errors
-    const allErrors = [...errors, ...batchErrors];
-
-    // ─── 5. Update job record ─────────────────────────────
-    const finalStatus =
-      allErrors.length === 0
-        ? "COMPLETED"
-        : successCount > 0
-          ? "COMPLETED_WITH_ERRORS"
-          : "FAILED";
-
-    // Only store first 1000 errors to prevent JSON bloat
-    const storedErrors = allErrors.slice(0, 1000);
-
-    const summary = {
-      totalRows: rawRows.length,
-      validRows: validRows.length,
-      successCount,
-      failedCount: allErrors.length,
-      duplicateCount,
-      validationErrors: errors.length,
-      batchInsertErrors: batchErrors.length,
-    };
-
-    await prisma.bulkUploadJob.update({
-      where: { id: job.id },
-      data: {
-        status: finalStatus as any,
-        processedRows: rawRows.length,
-        successCount,
-        failedCount: allErrors.length,
-        duplicateCount,
-        errors: storedErrors as unknown as Prisma.InputJsonValue,
-        summary,
-        completedAt: new Date(),
-      },
-    });
-
-    // ─── 6. Auto-update Demographics voter counts ─────────
-    if (successCount > 0) {
-      await syncVoterDemographics(tenantId);
-    }
-
-    // ─── 7. Respond ───────────────────────────────────────
-    res.status(200).json({
+    // 4. Respond immediately (<100ms) with Job ID
+    res.status(202).json({
       success: true,
-      message: `Bulk upload completed. ${successCount} voters added.${allErrors.length > 0 ? ` ${allErrors.length} failed.` : ""}${duplicateCount > 0 ? ` ${duplicateCount} duplicates skipped.` : ""}`,
+      message: "Bulk upload queued for background processing.",
       data: {
         jobId: job.id,
-        ...summary,
-        errors: storedErrors,
-        hasMoreErrors: allErrors.length > 1000,
+        id: job.id,
+        fileName: job.fileName,
+        status: "PENDING",
+        totalRows: job.totalRows,
       },
     });
-
-    // ─── 8. Fire-and-forget: audit log + data activity + notification ──
-    createAuditLog({
-      userId: req.user!.id,
-      action: "IMPORT",
-      module: "voter_list",
-      recordId: job.id,
-      description: `Bulk uploaded ${successCount} voters (${allErrors.length} failed, ${duplicateCount} duplicates)`,
-      newData: summary,
-      ...getRequestMeta(req),
-    }).catch(() => {});
-
-    prisma.dataActivity
-      .create({
-        data: {
-          tenantId,
-          userId: req.user!.id,
-          userName: req.user!.name || "Unknown",
-          action: "IMPORT",
-          module: "voter_list",
-          recordCount: successCount,
-          fileName: safeString(fileName),
-          details: `Bulk imported ${successCount} voters (${allErrors.length} failed, ${duplicateCount} duplicates)`,
-        },
-      })
-      .catch(() => {});
-
-    sendAdminNotification(
-      tenantId,
-      `Voter List Import: ${successCount} voters by ${req.user!.name || "Unknown"}`,
-      buildActivityEmailHtml({
-        action: "IMPORT",
-        module: "voter_list",
-        userName: req.user!.name || "Unknown",
-        recordCount: successCount,
-        timestamp: new Date(),
-      }),
-    ).catch(() => {});
   } catch (err) {
     next(err);
   }
 }
+
+
+
+
 
 // ══════════════════════════════════════════════════════════
 // LIST BULK UPLOAD JOBS

@@ -461,7 +461,12 @@ export const voterListApi = {
   delete: (id: string) => api.delete(`/admin/voter-list/${id}`),
   bulkDelete: (ids: string[]) =>
     api.post("/admin/voter-list/bulk-delete", { ids }),
-  bulkUpload: (data: any) => api.post("/admin/voter-list/bulk", data),
+  bulkUpload: (data: any) =>
+    data instanceof FormData
+      ? api.post("/admin/voter-list/bulk", data, {
+          headers: { "Content-Type": "multipart/form-data" },
+        })
+      : api.post("/admin/voter-list/bulk", data),
   listBulkJobs: (params?: any) =>
     api.get("/admin/voter-list/bulk/jobs", { params }),
   getBulkJob: (jobId: string) =>
