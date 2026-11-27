@@ -99,7 +99,10 @@ export function Sidebar({ collapsed, setCollapsed }: SidebarProps) {
     if (childHref === "/geography") {
       return currentLoc === "/geography";
     }
-    return currentLoc.startsWith(childHref);
+    if (childHref === "/schemes") {
+      return currentLoc === "/schemes";
+    }
+    return currentLoc === childHref || currentLoc.startsWith(childHref + "/");
   };
 
   const isParentRouteActive = (item: NavItem, currentLoc: string) => {
@@ -107,7 +110,21 @@ export function Sidebar({ collapsed, setCollapsed }: SidebarProps) {
     if (item.children && item.children.length > 0) {
       return item.children.some((c) => isChildRouteActive(c.href, currentLoc));
     }
-    return currentLoc.startsWith(item.href);
+    // Prevent prefix collision for sibling routes with overlapping URLs:
+    // e.g. /reports vs /reports/pdf, /leaders vs /leaders/birthdays
+    if (item.href === "/reports") {
+      return (
+        currentLoc === "/reports" ||
+        (currentLoc.startsWith("/reports/") && !currentLoc.startsWith("/reports/pdf"))
+      );
+    }
+    if (item.href === "/leaders") {
+      return (
+        currentLoc === "/leaders" ||
+        (currentLoc.startsWith("/leaders/") && !currentLoc.startsWith("/leaders/birthdays"))
+      );
+    }
+    return currentLoc.startsWith(item.href + "/");
   };
 
   const [openSubmenus, setOpenSubmenus] = useState<Record<string, boolean>>(
@@ -485,34 +502,34 @@ export function Sidebar({ collapsed, setCollapsed }: SidebarProps) {
       <motion.aside
         initial={false}
         animate={{ width: collapsed ? 80 : 280 }}
-        className="h-screen bg-[#13538A] text-white border-r border-[#5D28A8] flex flex-col fixed left-0 top-0 z-40 transition-all duration-300 shadow-2xl dark:bg-gray-900 dark:border-gray-800"
+        className="h-screen bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 border-r border-slate-200 dark:border-slate-800 flex flex-col fixed left-0 top-0 z-40 transition-all duration-300"
       >
         {/* Header */}
-        <div className="h-16 flex items-center justify-between px-4 border-b border-white/10 bg-transparent flex-shrink-0">
+        <div className="h-16 flex items-center justify-between px-4 border-b border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 flex-shrink-0">
           {!collapsed && (
             <div className="flex items-center gap-3 overflow-hidden">
               { settings.brand_logo_url ? (
-                <div className="h-10 max-w-[150px] flex-shrink-0 flex items-center justify-start">
+                <div className="h-9 max-w-[140px] flex-shrink-0 flex items-center justify-start">
                   <img
                     src={getImageUrl( settings.brand_logo_url)}
                     alt="Logo"
-                    className="h-full w-auto object-contain drop-shadow-sm"
+                    className="h-full w-auto object-contain"
                     onError={(e) => {
                       (e.target as HTMLElement).style.display = "none";
                     }}
                   />
                 </div>
               ) : (
-                <div className="bg-white/15 p-2 rounded-xl flex-shrink-0 shadow-inner">
+                <div className="bg-blue-600 text-white p-2 rounded-lg flex-shrink-0">
                   <Landmark className="h-5 w-5 text-white" />
                 </div>
               )}
               <div className="flex flex-col min-w-0">
-                <h1 className="font-heading font-extrabold text-sm leading-tight truncate text-white">
-                  {settings.platform_name || "MP/MLA Constituency Platform"}
+                <h1 className="font-heading font-bold text-sm leading-tight truncate text-slate-900 dark:text-white">
+                  {settings.platform_name || "MP/MLA Platform"}
                 </h1>
-                <p className="text-[10px] text-white/75 truncate uppercase tracking-widest font-semibold">
-                  {user?.tenant?.constituencyName ? `${user.tenant.constituencyName}` : user?.tenant?.name || "Management Portal"}
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                  {user?.tenant?.constituencyName ? `${user.tenant.constituencyName}` : user?.tenant?.name || "Constituency Management"}
                 </p>
               </div>
             </div>
@@ -524,15 +541,15 @@ export function Sidebar({ collapsed, setCollapsed }: SidebarProps) {
                   <img
                     src={getImageUrl(settings.brand_logo_url)}
                     alt="Logo"
-                    className="h-full w-auto object-contain drop-shadow-sm"
+                    className="h-full w-auto object-contain"
                     onError={(e) => {
                       (e.target as HTMLElement).style.display = "none";
                     }}
                   />
                 </div>
               ) : (
-                <div className="bg-white/15 p-2 rounded-xl flex items-center justify-center">
-                  <Landmark className="h-6 w-6 text-white" />
+                <div className="bg-blue-600 text-white p-2 rounded-lg flex items-center justify-center">
+                  <Landmark className="h-5 w-5 text-white" />
                 </div>
               )}
             </div>
@@ -541,7 +558,7 @@ export function Sidebar({ collapsed, setCollapsed }: SidebarProps) {
             variant="ghost"
             size="icon"
             className={cn(
-              "text-white hover:bg-white/15",
+              "text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:text-slate-200 dark:hover:bg-slate-800 h-8 w-8 rounded-lg",
               collapsed && "hidden",
             )}
             onClick={() => setCollapsed(true)}
@@ -554,24 +571,24 @@ export function Sidebar({ collapsed, setCollapsed }: SidebarProps) {
         <div
           ref={navContainerRef}
           onScroll={handleScroll}
-          className="flex-1 overflow-y-auto sidebar-scroll py-3 px-2 space-y-4"
+          className="flex-1 overflow-y-auto sidebar-scroll py-3 px-3 space-y-4"
         >
           {filteredSections.map((section, sectionIdx) => (
             <div key={section.title} className="space-y-1">
               {!collapsed ? (
                 <div
                   className={cn(
-                    "px-3 pb-1.5 pt-1",
-                    sectionIdx > 0 && "pt-3 border-t border-white/10",
+                    "px-2 pt-2 pb-1",
+                    sectionIdx > 0 && "pt-3 border-t border-slate-200/70 dark:border-slate-800",
                   )}
                 >
-                  <p className="text-[11px] uppercase font-bold text-white/60 tracking-wider">
+                  <p className="text-[11px] uppercase font-semibold text-slate-400 dark:text-slate-500 tracking-wider">
                     {section.title}
                   </p>
                 </div>
               ) : (
                 sectionIdx > 0 && (
-                  <div className="border-t border-white/10 mx-2 my-2" />
+                  <div className="border-t border-slate-200/70 dark:border-slate-800 mx-2 my-2" />
                 )
               )}
 
@@ -593,23 +610,27 @@ export function Sidebar({ collapsed, setCollapsed }: SidebarProps) {
                       }
                     }}
                     className={cn(
-                      "flex items-center justify-between px-3 py-2 rounded-lg cursor-pointer transition-all duration-200 group relative mx-1",
+                      "flex items-center justify-between px-3 py-2 rounded-lg cursor-pointer transition-colors duration-150 group",
                       isItemActive && !hasChildren
-                        ? "bg-white/15 text-white font-semibold shadow-sm"
-                        : "text-white/85 hover:text-white hover:bg-white/10 font-medium",
+                        ? "bg-blue-600 text-white font-medium shadow-xs"
+                        : isItemActive && hasChildren
+                        ? "bg-slate-200/70 dark:bg-slate-800 text-slate-900 dark:text-white font-medium"
+                        : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800/60 font-normal",
                     )}
                   >
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
                       <item.icon
                         className={cn(
-                          "h-5 w-5 min-w-5",
-                          isItemActive
+                          "h-4.5 w-4.5 shrink-0 transition-colors",
+                          isItemActive && !hasChildren
                             ? "text-white"
-                            : "text-white/80 group-hover:text-white transition-colors",
+                            : isItemActive && hasChildren
+                            ? "text-blue-600 dark:text-blue-400"
+                            : "text-slate-500 dark:text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-200",
                         )}
                       />
                       {!collapsed && (
-                        <span className="truncate text-sm tracking-wide">
+                        <span className="truncate text-xs font-medium">
                           {item.label}
                         </span>
                       )}
@@ -617,7 +638,10 @@ export function Sidebar({ collapsed, setCollapsed }: SidebarProps) {
                     {hasChildren && !collapsed && (
                       <ChevronDown
                         className={cn(
-                          "h-4 w-4 text-white/70 transition-transform duration-200",
+                          "h-4 w-4 shrink-0 transition-transform duration-200",
+                          isItemActive && !hasChildren
+                            ? "text-white/80"
+                            : "text-slate-400 group-hover:text-slate-600 dark:text-slate-500",
                           isSubmenuOpen && "transform rotate-180",
                         )}
                       />
@@ -634,11 +658,8 @@ export function Sidebar({ collapsed, setCollapsed }: SidebarProps) {
                       <TooltipContent
                         side="right"
                         sideOffset={14}
-                        className="font-bold text-xs ml-1 bg-[#1b3a88] text-white border-white/10 shadow-lg"
+                        className="font-medium text-xs ml-1 bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 rounded-md px-2.5 py-1.5"
                       >
-                        <span className="text-[10px] uppercase opacity-70 block text-white/70 font-semibold mb-0.5">
-                          {section.title}
-                        </span>
                         {item.label}
                       </TooltipContent>
                     </Tooltip>
@@ -646,25 +667,25 @@ export function Sidebar({ collapsed, setCollapsed }: SidebarProps) {
                 }
 
                 return (
-                  <div key={item.href} className="space-y-1">
+                  <div key={item.href} className="space-y-0.5">
                     {hasChildren ? (
                       <div>
                         {content}
                         {isSubmenuOpen && (
-                          <div className="space-y-1 mt-1">
+                          <div className="space-y-0.5 mt-1 ml-4 pl-3 border-l border-slate-200 dark:border-slate-800">
                             {(() => {
                               let lastGroup = "";
                               return item.children!.map((child) => {
                                 const showGroupHeader =
                                   child.group && child.group !== lastGroup;
                                 if (child.group) {
-                                  lastGroup = child.group;
+                                   lastGroup = child.group;
                                 }
                                 const isChildActive = isChildRouteActive(child.href, location);
                                 return (
                                   <div key={child.href} className="space-y-0.5">
                                     {showGroupHeader && (
-                                      <div className="text-[9px] font-bold text-white/50 tracking-widest pl-7 pt-2 pb-1 uppercase">
+                                      <div className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 tracking-wider pl-2 pt-2 pb-0.5 uppercase">
                                         {child.group}
                                       </div>
                                     )}
@@ -672,20 +693,12 @@ export function Sidebar({ collapsed, setCollapsed }: SidebarProps) {
                                       <div
                                         data-active={isChildActive ? "true" : undefined}
                                         className={cn(
-                                          "flex items-center gap-2 pl-9 pr-3 py-1.5 rounded-lg cursor-pointer transition-all duration-200 text-xs mx-1",
+                                          "flex items-center px-2.5 py-1.5 rounded-md cursor-pointer transition-colors text-xs",
                                           isChildActive
-                                            ? "bg-white/10 text-white font-semibold"
-                                            : "text-white/70 hover:text-white hover:bg-white/5 font-medium",
+                                            ? "bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 font-semibold"
+                                            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/50 dark:hover:bg-slate-800/40",
                                         )}
                                       >
-                                        <div
-                                          className={cn(
-                                            "w-1.5 h-1.5 rounded-full flex-shrink-0",
-                                            isChildActive
-                                              ? "bg-white"
-                                              : "bg-white/30",
-                                          )}
-                                        />
                                         <span className="truncate">
                                           {child.label}
                                         </span>
@@ -710,38 +723,38 @@ export function Sidebar({ collapsed, setCollapsed }: SidebarProps) {
 
         {/* Expand Button (when collapsed) */}
         {collapsed && (
-          <div className="p-2 flex justify-center border-t border-white/10 flex-shrink-0">
+          <div className="p-2 flex justify-center border-t border-slate-200 dark:border-slate-800 flex-shrink-0">
             <Button
               variant="ghost"
               size="icon"
               onClick={() => setCollapsed(false)}
-              className="text-white/80 hover:bg-white/10 hover:text-white"
+              className="text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:text-slate-200 dark:hover:bg-slate-800 rounded-lg"
             >
               <ChevronRight className="h-4 w-4" />
             </Button>
           </div>
         )}
 
-        {/* User Profile */}
-        <div className="p-4 border-t border-white/10 bg-white/5 flex-shrink-0">
+        {/* User Profile Card */}
+        <div className="p-3 border-t border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 flex-shrink-0">
           <div
             className={cn(
               "flex items-center gap-3",
               collapsed ? "justify-center" : "",
             )}
           >
-            <Avatar className="h-9 w-9 border border-white/20 shadow-sm">
+            <Avatar className="h-8.5 w-8.5 border border-slate-200 dark:border-slate-700 shrink-0">
               <AvatarImage src={user?.avatarUrl || ""} />
-              <AvatarFallback className="bg-white/20 text-white font-bold">
+              <AvatarFallback className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs">
                 {user?.name?.substring(0, 2).toUpperCase() || "CN"}
               </AvatarFallback>
             </Avatar>
             {!collapsed && (
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-extrabold truncate text-white">
+                <p className="text-xs font-semibold truncate text-slate-900 dark:text-white">
                   {user?.name}
                 </p>
-                <p className="text-xs text-white/70 truncate font-semibold">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                   {user?.role}
                 </p>
               </div>
@@ -750,8 +763,9 @@ export function Sidebar({ collapsed, setCollapsed }: SidebarProps) {
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8 text-white/80 hover:bg-rose-500/20 hover:text-rose-300"
+                className="h-8 w-8 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 rounded-lg transition-colors shrink-0"
                 onClick={() => setLogoutOpen(true)}
+                title="Log Out"
               >
                 <LogOut className="h-4 w-4" />
               </Button>

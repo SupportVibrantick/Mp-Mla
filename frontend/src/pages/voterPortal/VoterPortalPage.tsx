@@ -1885,14 +1885,14 @@ export default function VoterPortalPage() {
         {/* Left Sticky Sidebar (Desktop) */}
         <aside className="lg:w-72 xl:w-80 shrink-0 space-y-4">
           {/* Constituent Mini Profile Card */}
-          <div className="p-5 rounded-3xl bg-white/90 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 shadow-xl backdrop-blur-xl space-y-4">
-            <div className="flex items-center gap-3.5">
+          <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
+            <div className="flex items-center gap-3">
               <div className="relative group shrink-0">
-                <div className="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-950 border-2 border-[#13538A]/40 overflow-hidden flex items-center justify-center shadow-md">
+                <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 overflow-hidden flex items-center justify-center">
                   {voter.photoUrl ? (
                     <img src={getImageUrl(voter.photoUrl)} alt={voter.name} className="w-full h-full object-cover" />
                   ) : (
-                    <User className="w-7 h-7 text-slate-400" />
+                    <User className="w-6 h-6 text-slate-400" />
                   )}
                   {uploadingPhoto && (
                     <div className="absolute inset-0 bg-slate-950/80 flex items-center justify-center">
@@ -1902,10 +1902,10 @@ export default function VoterPortalPage() {
                 </div>
                 <label
                   htmlFor="sidebarPhotoUploadInput"
-                  className="absolute -bottom-1 -right-1 w-6 h-6 bg-[#13538A] hover:bg-[#13538A]/90 text-white rounded-lg flex items-center justify-center cursor-pointer shadow-md transition-transform hover:scale-110"
+                  className="absolute -bottom-1 -right-1 w-5 h-5 bg-blue-600 hover:bg-blue-700 text-white rounded-md flex items-center justify-center cursor-pointer shadow-xs"
                   title="Upload Photo"
                 >
-                  <Camera className="w-3.5 h-3.5" />
+                  <Camera className="w-3 h-3" />
                   <input
                     id="sidebarPhotoUploadInput"
                     type="file"
@@ -1917,10 +1917,10 @@ export default function VoterPortalPage() {
               </div>
 
               <div className="min-w-0 flex-1">
-                <h3 className="font-extrabold text-sm text-slate-900 dark:text-white truncate" title={voter.name}>
+                <h3 className="font-bold text-sm text-slate-900 dark:text-white truncate" title={voter.name}>
                   {voter.name}
                 </h3>
-                <p className="text-[11px] font-mono font-bold text-[#13538A] dark:text-[#38bdf8] truncate">
+                <p className="text-[11px] font-mono font-medium text-blue-600 dark:text-blue-400 truncate">
                   {voter.voterIdNumber}
                 </p>
                 <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
@@ -1929,16 +1929,16 @@ export default function VoterPortalPage() {
               </div>
             </div>
 
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
-              <span className="text-[10.5px] uppercase font-bold text-slate-400">Citizen Status</span>
+            <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+              <span className="text-[10.5px] uppercase font-semibold text-slate-400">Citizen Status</span>
               {isAadhaarVerified ? (
-                <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] font-bold">
+                <Badge className="bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800 text-[10px] font-medium">
                   <CheckCircle2 className="w-3 h-3 mr-1" /> Verified Citizen
                 </Badge>
               ) : (
                 <Badge
                   onClick={() => setActiveSection("verification")}
-                  className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 text-[10px] font-bold cursor-pointer hover:bg-amber-500/20 transition-colors"
+                  className="bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400 border-amber-200 dark:border-amber-800 text-[10px] font-medium cursor-pointer hover:bg-amber-100"
                 >
                   <Lock className="w-3 h-3 mr-1" /> Pending Aadhaar
                 </Badge>
@@ -1947,7 +1947,7 @@ export default function VoterPortalPage() {
           </div>
 
           {/* Navigation Links */}
-          <nav className="p-2 rounded-3xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 shadow-xl backdrop-blur-xl space-y-1">
+          <nav className="p-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-1">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeSection === item.id;
@@ -1956,29 +1956,17 @@ export default function VoterPortalPage() {
                   key={item.id}
                   type="button"
                   onClick={() => setActiveSection(item.id as any)}
-                  className={`w-full flex items-center justify-between p-3 rounded-2xl text-left font-bold transition-all text-xs group cursor-pointer ${
+                  className={`w-full flex items-center justify-between p-2.5 rounded-xl text-left font-medium transition-colors text-xs cursor-pointer ${
                     isActive
-                      ? "bg-[#13538A] text-white shadow-md shadow-blue-900/20"
-                      : "text-slate-700 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/80"
+                      ? "bg-blue-600 text-white shadow-xs"
+                      : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <span
-                      className={`p-2 rounded-xl transition-colors shrink-0 ${
-                        isActive
-                          ? "bg-white/20 text-white"
-                          : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 group-hover:text-[#13538A] dark:group-hover:text-[#38bdf8]"
-                      }`}
-                    >
-                      <Icon className="w-4 h-4" />
-                    </span>
+                    <Icon className={`w-4.5 h-4.5 shrink-0 ${isActive ? "text-white" : "text-slate-500 dark:text-slate-400"}`} />
                     <div className="min-w-0">
-                      <p className="truncate leading-tight font-extrabold">{item.label}</p>
-                      <p
-                        className={`text-[10px] font-medium truncate mt-0.5 ${
-                          isActive ? "text-white/80" : "text-slate-400"
-                        }`}
-                      >
+                      <p className="truncate leading-tight font-semibold">{item.label}</p>
+                      <p className={`text-[10px] truncate mt-0.5 ${isActive ? "text-blue-100" : "text-slate-400"}`}>
                         {item.sublabel}
                       </p>
                     </div>
@@ -1986,7 +1974,7 @@ export default function VoterPortalPage() {
                   {item.badge && (
                     <Badge
                       variant="outline"
-                      className={`text-[10px] px-2 py-0.5 font-bold shrink-0 ml-2 border ${
+                      className={`text-[10px] px-2 py-0.5 font-semibold shrink-0 ml-2 border ${
                         isActive
                           ? "bg-white/20 text-white border-white/30"
                           : item.badgeColor
@@ -2001,34 +1989,34 @@ export default function VoterPortalPage() {
           </nav>
 
           {/* Representative Office Widget (Bottom Sidebar) */}
-          <div className="p-4 rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-[#13538A] text-white space-y-3 shadow-xl hidden lg:block">
+          <div className="p-4 rounded-2xl bg-slate-900 text-white space-y-3 shadow-xs border border-slate-800 hidden lg:block">
             <div className="flex items-center gap-3">
               {voter.tenant?.representativePhoto ? (
                 <img
                   src={getImageUrl(voter.tenant.representativePhoto)}
                   alt="Representative"
-                  className="w-10 h-10 rounded-full object-cover border-2 border-white/30 shrink-0"
+                  className="w-10 h-10 rounded-full object-cover border border-slate-700 shrink-0"
                 />
               ) : (
-                <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center shrink-0">
-                  <Landmark className="w-5 h-5 text-white" />
+                <div className="w-10 h-10 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center shrink-0">
+                  <Landmark className="w-5 h-5 text-slate-400" />
                 </div>
               )}
               <div className="min-w-0 flex-1">
-                <p className="text-[10px] uppercase font-bold text-white/60 tracking-wider">Representative Office</p>
-                <p className="font-extrabold text-xs truncate">
+                <p className="text-[10px] uppercase font-semibold text-slate-400 tracking-wider">Representative Office</p>
+                <p className="font-bold text-xs truncate">
                   {voter.tenant?.representativeName || "MLA / MP Office"}
                 </p>
-                <p className="text-[10px] text-white/75 truncate">{voter.tenant?.constituencyName}</p>
+                <p className="text-[10px] text-slate-400 truncate">{voter.tenant?.constituencyName}</p>
               </div>
             </div>
 
-            <div className="pt-2 border-t border-white/10 flex items-center justify-between text-[11px]">
-              <span className="text-white/70">Need assistance?</span>
+            <div className="pt-2 border-t border-slate-800 flex items-center justify-between text-[11px]">
+              <span className="text-slate-400">Need assistance?</span>
               <button
                 type="button"
                 onClick={() => setActiveSection("helplines")}
-                className="font-bold text-amber-300 hover:text-amber-200 flex items-center gap-1 cursor-pointer transition-colors"
+                className="font-semibold text-blue-400 hover:text-blue-300 flex items-center gap-1 cursor-pointer transition-colors"
               >
                 <span>Helplines</span>
                 <ArrowRight className="w-3 h-3" />
