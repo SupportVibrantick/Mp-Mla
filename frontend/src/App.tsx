@@ -136,7 +136,9 @@ const isCustomDomainAccess = (): boolean => {
   // Known platform & admin infrastructure domains (always load SaaS dashboard/login, never tenant website)
   const platformDomain = (
     import.meta.env.VITE_PLATFORM_DOMAIN || "mp.mla.vibrantick.org"
-  ).toLowerCase().trim();
+  )
+    .toLowerCase()
+    .trim();
 
   const reservedHosts = [
     "mp.mla.vibrantick.org",
@@ -192,6 +194,12 @@ function Router() {
         <GuestRoute>
           <Login />
         </GuestRoute>
+      </Route>
+
+      <Route path="/change-password">
+        <ProtectedRoute>
+          <ChangePassword />
+        </ProtectedRoute>
       </Route>
 
       {/* Public route — no login required */}
@@ -820,7 +828,10 @@ function Router() {
 
       {/* Public Citizen Helpline Directory */}
       <Route path="/helpline" component={PublicHelplineDirectoryPage} />
-      <Route path="/helpline-directory" component={PublicHelplineDirectoryPage} />
+      <Route
+        path="/helpline-directory"
+        component={PublicHelplineDirectoryPage}
+      />
       <Route path="/public/helplines" component={PublicHelplineDirectoryPage} />
 
       {/* Voter Portal & Verification */}

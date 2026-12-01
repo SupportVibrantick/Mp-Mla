@@ -9,7 +9,7 @@ import {
 } from "react";
 import { useLocation } from "wouter";
 import { TokenStorage } from "@/lib/auth";
-import { authApi } from "@/lib/api";
+import { authApi, refreshAccessToken } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
 
 // ─── Types ──────────────────────────────────────────────
@@ -181,12 +181,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       try {
-        // Try to get fresh access token
-        const refreshRes = await authApi.refresh(refreshToken);
-        const { accessToken, refreshToken: newRefresh } = refreshRes.data.data;
-
-        TokenStorage.setAccessToken(accessToken);
-        TokenStorage.setRefreshToken(newRefresh);
+        // Try to get fresh access token via single-flight lock
+        await refreshAccessToken();
 
         // Fetch current user
         const meRes = await authApi.getMe();
@@ -253,10 +249,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const isSuspended =
         sub?.status === "SUSPENDED" || sub?.status === "CANCELLED";
 
-      // Redirect based on forcePasswordChange or subscription status
-      if (user.forcePasswordChange) {
-        setLocation("/change-password");
-      } else if (isExpired || isSuspended) {
+      // Redirect based on subscription status
+      if (isExpired || isSuspended) {
         setLocation("/billing");
       } else {
         setLocation("/dashboard");

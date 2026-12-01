@@ -28,23 +28,37 @@ const api = axios.create({
   timeout: 30000,
 });
 
-// Track if we're currently refreshing to prevent multiple refresh calls
-let isRefreshing = false;
-let failedQueue: Array<{
-  resolve: (token: string) => void;
-  reject: (error: any) => void;
-}> = [];
+// Track if we're currently refreshing to prevent multiple refresh calls (single-flight lock)
+let refreshPromise: Promise<string> | null = null;
 
-const processQueue = (error: any, token: string | null = null) => {
-  failedQueue.forEach((prom) => {
-    if (error) {
-      prom.reject(error);
-    } else {
-      prom.resolve(token!);
+export async function refreshAccessToken(): Promise<string> {
+  if (refreshPromise) {
+    return refreshPromise;
+  }
+
+  const refreshToken = TokenStorage.getRefreshToken();
+  if (!refreshToken) {
+    throw new Error("No refresh token available");
+  }
+
+  refreshPromise = (async () => {
+    try {
+      const response = await axios.post(`${API_BASE_URL}/admin/auth/refresh`, {
+        refreshToken,
+      });
+      const { accessToken: newAccess, refreshToken: newRefresh } =
+        response.data.data;
+
+      TokenStorage.setAccessToken(newAccess);
+      TokenStorage.setRefreshToken(newRefresh);
+      return newAccess;
+    } finally {
+      refreshPromise = null;
     }
-  });
-  failedQueue = [];
-};
+  })();
+
+  return refreshPromise;
+}
 
 // ─── Request Interceptor ────────────────────────────────
 api.interceptors.request.use(
@@ -54,7 +68,11 @@ api.interceptors.request.use(
       config.headers.Authorization = `Bearer ${token}`;
     }
     const storedUser = TokenStorage.getStoredUser();
-    if (storedUser?.tenant?.id && config.headers && !config.headers["x-tenant-id"]) {
+    if (
+      storedUser?.tenant?.id &&
+      config.headers &&
+      !config.headers["x-tenant-id"]
+    ) {
       config.headers["x-tenant-id"] = storedUser.tenant.id;
     }
     if (config.headers && !(config.data instanceof FormData)) {
@@ -101,48 +119,19 @@ api.interceptors.response.use(
       !originalRequest?._retry &&
       !isPublicOrVoterPortal
     ) {
-      if (isRefreshing) {
-        // Queue this request until refresh completes
-        return new Promise((resolve, reject) => {
-          failedQueue.push({
-            resolve: (token: string) => {
-              if (originalRequest.headers) {
-                originalRequest.headers.Authorization = `Bearer ${token}`;
-              }
-              resolve(api(originalRequest));
-            },
-            reject,
-          });
-        });
-      }
-
       originalRequest._retry = true;
-      isRefreshing = true;
 
       const refreshToken = TokenStorage.getRefreshToken();
-
       if (!refreshToken) {
-        isRefreshing = false;
         TokenStorage.clearAll();
-        window.location.href = "/login";
+        if (typeof window !== "undefined" && window.location.pathname !== "/login") {
+          window.location.href = "/login";
+        }
         return Promise.reject(error);
       }
 
       try {
-        const response = await axios.post(
-          `${API_BASE_URL}/admin/auth/refresh`,
-          {
-            refreshToken,
-          },
-        );
-
-        const { accessToken: newAccess, refreshToken: newRefresh } =
-          response.data.data;
-
-        TokenStorage.setAccessToken(newAccess);
-        TokenStorage.setRefreshToken(newRefresh);
-
-        processQueue(null, newAccess);
+        const newAccess = await refreshAccessToken();
 
         if (originalRequest.headers) {
           originalRequest.headers.Authorization = `Bearer ${newAccess}`;
@@ -150,12 +139,11 @@ api.interceptors.response.use(
 
         return api(originalRequest);
       } catch (refreshError) {
-        processQueue(refreshError, null);
         TokenStorage.clearAll();
-        window.location.href = "/login";
+        if (typeof window !== "undefined" && window.location.pathname !== "/login") {
+          window.location.href = "/login";
+        }
         return Promise.reject(refreshError);
-      } finally {
-        isRefreshing = false;
       }
     }
 
@@ -263,14 +251,14 @@ export const communityGroupsApi = {
       params: wardId ? { wardId } : {},
     }),
   create: (data: any) => api.post("/admin/community-groups", data),
-  update: (id: string, data: any) => api.put(`/admin/community-groups/${id}`, data),
+  update: (id: string, data: any) =>
+    api.put(`/admin/community-groups/${id}`, data),
   delete: (id: string) => api.delete(`/admin/community-groups/${id}`),
   bulkDelete: (ids: string[]) =>
     api.post("/admin/community-groups/bulk-delete", { ids }),
   toggleActive: (id: string) =>
     api.patch(`/admin/community-groups/${id}/toggle-active`),
-  bulkCreate: (data: any[]) =>
-    api.post("/admin/community-groups/bulk", data),
+  bulkCreate: (data: any[]) => api.post("/admin/community-groups/bulk", data),
 };
 
 export const grievancesApi = {
@@ -448,7 +436,11 @@ export const voterListApi = {
     api.patch(`/admin/voter-list/${id}/toggle-our-voter`, { isOurVoter }),
   updateLeaning: (
     id: string,
-    data: { voterLeaning?: string; voterCadreNotes?: string; isOurVoter?: boolean },
+    data: {
+      voterLeaning?: string;
+      voterCadreNotes?: string;
+      isOurVoter?: boolean;
+    },
   ) => api.patch(`/admin/voter-list/${id}/leaning`, data),
   bulkTag: (data: {
     ids: string[];
@@ -480,7 +472,8 @@ export const voterListApi = {
 };
 
 export const voterFamilyApi = {
-  getFamily: (voterId: string) => api.get(`/admin/voter-list/${voterId}/family`),
+  getFamily: (voterId: string) =>
+    api.get(`/admin/voter-list/${voterId}/family`),
   createMember: (voterId: string, data: any) =>
     api.post(`/admin/voter-list/${voterId}/family`, data),
   updateMember: (familyMemberId: string, data: any) =>
@@ -561,9 +554,10 @@ export const websiteDeploymentsApi = {
   list: (websiteId: string) =>
     api.get(`/admin/websites/${websiteId}/deployments`),
   rollback: (websiteId: string, deploymentId: string) =>
-    api.post(`/admin/websites/${websiteId}/deployments/${deploymentId}/rollback`),
+    api.post(
+      `/admin/websites/${websiteId}/deployments/${deploymentId}/rollback`,
+    ),
 };
-
 
 export const websiteMenusApi = {
   list: (websiteId: string) => api.get(`/admin/websites/${websiteId}/menus`),
@@ -611,15 +605,21 @@ export const socialApi = {
   testConnection: (id: string) => api.post(`/admin/social/accounts/${id}/test`),
 
   // 1-Click Server-Side OAuth System
-  startOAuth: (provider: string) => api.get(`/admin/social/oauth/${provider}/start`),
+  startOAuth: (provider: string) =>
+    api.get(`/admin/social/oauth/${provider}/start`),
   getDiscoveredResources: (provider: string, connectionId: string) =>
-    api.get(`/admin/social/oauth/${provider}/resources`, { params: { connectionId } }),
-  selectResources: (provider: string, data: { connectionId: string; resourceIds: string[] }) =>
-    api.post(`/admin/social/oauth/${provider}/select`, data),
+    api.get(`/admin/social/oauth/${provider}/resources`, {
+      params: { connectionId },
+    }),
+  selectResources: (
+    provider: string,
+    data: { connectionId: string; resourceIds: string[] },
+  ) => api.post(`/admin/social/oauth/${provider}/select`, data),
 
   getPosts: () => api.get("/admin/social/posts"),
   getPost: (id: string) => api.get(`/admin/social/posts/${id}`),
-  syncPostMetrics: (id: string) => api.post(`/admin/social/posts/${id}/sync-metrics`),
+  syncPostMetrics: (id: string) =>
+    api.post(`/admin/social/posts/${id}/sync-metrics`),
   syncAllMetrics: () => api.post("/admin/social/posts/sync-all-metrics"),
   createPost: (data: {
     title?: string;
@@ -639,8 +639,12 @@ export const socialApi = {
 
 export const helplinesApi = {
   getStats: () => api.get("/admin/helplines/stats"),
-  list: (params?: { category?: string; search?: string; isEmergency?: boolean | string; isActive?: boolean | string }) =>
-    api.get("/admin/helplines", { params }),
+  list: (params?: {
+    category?: string;
+    search?: string;
+    isEmergency?: boolean | string;
+    isActive?: boolean | string;
+  }) => api.get("/admin/helplines", { params }),
   get: (id: string) => api.get(`/admin/helplines/${id}`),
   create: (data: any) => api.post("/admin/helplines", data),
   update: (id: string, data: any) => api.put(`/admin/helplines/${id}`, data),
@@ -649,13 +653,19 @@ export const helplinesApi = {
   seedDefaults: (overwrite = false) =>
     api.post("/admin/helplines/seed-defaults", { overwrite }),
   delete: (id: string) => api.delete(`/admin/helplines/${id}`),
-  bulkDelete: (ids: string[]) => api.post("/admin/helplines/bulk-delete", { ids }),
+  bulkDelete: (ids: string[]) =>
+    api.post("/admin/helplines/bulk-delete", { ids }),
 };
 
 export const publicHelplinesApi = {
   list: (
-    params?: { category?: string; search?: string; emergencyOnly?: boolean; tenantId?: string },
-    token?: string
+    params?: {
+      category?: string;
+      search?: string;
+      emergencyOnly?: boolean;
+      tenantId?: string;
+    },
+    token?: string,
   ) => {
     const effectiveToken =
       token ||
@@ -667,7 +677,9 @@ export const publicHelplinesApi = {
 
     return axios.get(`${API_BASE_URL}/public/helplines`, {
       params,
-      headers: effectiveToken ? { Authorization: `Bearer ${effectiveToken}` } : {},
+      headers: effectiveToken
+        ? { Authorization: `Bearer ${effectiveToken}` }
+        : {},
     });
   },
   getEmergencySpeedDial: (tenantId?: string, token?: string) => {
@@ -681,7 +693,9 @@ export const publicHelplinesApi = {
 
     return axios.get(`${API_BASE_URL}/public/helplines/emergency`, {
       params: { tenantId },
-      headers: effectiveToken ? { Authorization: `Bearer ${effectiveToken}` } : {},
+      headers: effectiveToken
+        ? { Authorization: `Bearer ${effectiveToken}` }
+        : {},
     });
   },
 };
@@ -689,34 +703,48 @@ export const publicHelplinesApi = {
 export const voterPortalHelplinesApi = {
   list: (
     params?: { category?: string; search?: string; emergencyOnly?: boolean },
-    token?: string
+    token?: string,
   ) => {
     const effectiveToken =
       token ||
       (typeof window !== "undefined"
-        ? sessionStorage.getItem("voterToken") || localStorage.getItem("voterToken")
+        ? sessionStorage.getItem("voterToken") ||
+          localStorage.getItem("voterToken")
         : null);
 
     return api.get("/public/voter-portal/helplines", {
       params,
-      headers: effectiveToken ? { Authorization: `Bearer ${effectiveToken}` } : {},
+      headers: effectiveToken
+        ? { Authorization: `Bearer ${effectiveToken}` }
+        : {},
     });
   },
   getEmergency: (token?: string) => {
     const effectiveToken =
       token ||
       (typeof window !== "undefined"
-        ? sessionStorage.getItem("voterToken") || localStorage.getItem("voterToken")
+        ? sessionStorage.getItem("voterToken") ||
+          localStorage.getItem("voterToken")
         : null);
 
     return api.get("/public/voter-portal/helplines/emergency", {
-      headers: effectiveToken ? { Authorization: `Bearer ${effectiveToken}` } : {},
+      headers: effectiveToken
+        ? { Authorization: `Bearer ${effectiveToken}` }
+        : {},
     });
   },
 };
 
 export const voterPortalSchemesApi = {
-  list: (params?: { tenantId?: string; department?: string; level?: string; search?: string }, token?: string) =>
+  list: (
+    params?: {
+      tenantId?: string;
+      department?: string;
+      level?: string;
+      search?: string;
+    },
+    token?: string,
+  ) =>
     api.get("/public/voter-portal/schemes", {
       params,
       headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -741,69 +769,95 @@ export const voterPortalGrievancesApi = {
     const effectiveToken =
       token ||
       (typeof window !== "undefined"
-        ? sessionStorage.getItem("voterToken") || localStorage.getItem("voterToken")
+        ? sessionStorage.getItem("voterToken") ||
+          localStorage.getItem("voterToken")
         : null);
     return api.get("/public/voter-portal/grievances/meta", {
-      headers: effectiveToken ? { Authorization: `Bearer ${effectiveToken}` } : {},
+      headers: effectiveToken
+        ? { Authorization: `Bearer ${effectiveToken}` }
+        : {},
     });
   },
   submit: (data: any, token?: string) => {
     const effectiveToken =
       token ||
       (typeof window !== "undefined"
-        ? sessionStorage.getItem("voterToken") || localStorage.getItem("voterToken")
+        ? sessionStorage.getItem("voterToken") ||
+          localStorage.getItem("voterToken")
         : null);
     return api.post("/public/voter-portal/grievances", data, {
-      headers: effectiveToken ? { Authorization: `Bearer ${effectiveToken}` } : {},
+      headers: effectiveToken
+        ? { Authorization: `Bearer ${effectiveToken}` }
+        : {},
     });
   },
   getMyGrievances: (token?: string) => {
     const effectiveToken =
       token ||
       (typeof window !== "undefined"
-        ? sessionStorage.getItem("voterToken") || localStorage.getItem("voterToken")
+        ? sessionStorage.getItem("voterToken") ||
+          localStorage.getItem("voterToken")
         : null);
     return api.get("/public/voter-portal/grievances/my", {
-      headers: effectiveToken ? { Authorization: `Bearer ${effectiveToken}` } : {},
+      headers: effectiveToken
+        ? { Authorization: `Bearer ${effectiveToken}` }
+        : {},
     });
   },
   getDetail: (id: string, token?: string) => {
     const effectiveToken =
       token ||
       (typeof window !== "undefined"
-        ? sessionStorage.getItem("voterToken") || localStorage.getItem("voterToken")
+        ? sessionStorage.getItem("voterToken") ||
+          localStorage.getItem("voterToken")
         : null);
     return api.get(`/public/voter-portal/grievances/${id}`, {
-      headers: effectiveToken ? { Authorization: `Bearer ${effectiveToken}` } : {},
+      headers: effectiveToken
+        ? { Authorization: `Bearer ${effectiveToken}` }
+        : {},
     });
   },
   uploadAttachment: (file: File, token?: string) => {
     const effectiveToken =
       token ||
       (typeof window !== "undefined"
-        ? sessionStorage.getItem("voterToken") || localStorage.getItem("voterToken")
+        ? sessionStorage.getItem("voterToken") ||
+          localStorage.getItem("voterToken")
         : null);
     const formData = new FormData();
     formData.append("file", file);
     return api.post("/public/voter-portal/grievances/upload", formData, {
       headers: {
-        ...(effectiveToken ? { Authorization: `Bearer ${effectiveToken}` } : {}),
+        ...(effectiveToken
+          ? { Authorization: `Bearer ${effectiveToken}` }
+          : {}),
         "Content-Type": "multipart/form-data",
       },
     });
   },
 };
 
-
 export const volunteerApi = {
   // Admin endpoints
   getStats: () => api.get("/admin/volunteers/stats"),
-  list: (params?: { page?: number; limit?: number; search?: string; wardId?: string; status?: string }) =>
-    api.get("/admin/volunteers", { params }),
+  list: (params?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    wardId?: string;
+    status?: string;
+  }) => api.get("/admin/volunteers", { params }),
   create: (data: any) => api.post("/admin/volunteers", data),
   get: (id: string) => api.get(`/admin/volunteers/${id}`),
-  getVolunteerVoters: (id: string, params?: { page?: number; limit?: number; search?: string; wardId?: string }) =>
-    api.get(`/admin/volunteers/${id}/voters`, { params }),
+  getVolunteerVoters: (
+    id: string,
+    params?: {
+      page?: number;
+      limit?: number;
+      search?: string;
+      wardId?: string;
+    },
+  ) => api.get(`/admin/volunteers/${id}/voters`, { params }),
   update: (id: string, data: any) => api.patch(`/admin/volunteers/${id}`, data),
   assignWards: (id: string, data: { wardIds: string[]; notes?: string }) =>
     api.post(`/admin/volunteers/${id}/wards`, data),
@@ -813,8 +867,12 @@ export const volunteerApi = {
   // Volunteer self-service endpoints
   getMyDashboard: () => api.get("/admin/volunteers/me/dashboard"),
   getMyWards: () => api.get("/admin/volunteers/me/wards"),
-  getMyVoters: (params?: { page?: number; limit?: number; search?: string; wardId?: string }) =>
-    api.get("/admin/volunteers/me/voters", { params }),
+  getMyVoters: (params?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    wardId?: string;
+  }) => api.get("/admin/volunteers/me/voters", { params }),
   getMyActivity: () => api.get("/admin/volunteers/me/activity"),
   registerVoter: (data: any) => api.post("/admin/volunteers/me/voters", data),
 };
@@ -831,8 +889,14 @@ export const tenantSupportApi = {
   }) => api.post("/admin/support-chat/conversations", data),
   getMessages: (conversationId: string) =>
     api.get(`/admin/support-chat/conversations/${conversationId}/messages`),
-  sendMessage: (conversationId: string, data: { message: string; attachments?: any[] }) =>
-    api.post(`/admin/support-chat/conversations/${conversationId}/messages`, data),
+  sendMessage: (
+    conversationId: string,
+    data: { message: string; attachments?: any[] },
+  ) =>
+    api.post(
+      `/admin/support-chat/conversations/${conversationId}/messages`,
+      data,
+    ),
   markAsRead: (conversationId: string) =>
     api.post(`/admin/support-chat/conversations/${conversationId}/read`),
   resolveConversation: (conversationId: string) =>
@@ -845,4 +909,3 @@ export const tenantSupportApi = {
     });
   },
 };
-

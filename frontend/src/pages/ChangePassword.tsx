@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useAuth } from "@/hooks/useAuth";
 import { authApi } from "@/lib/api";
+import { MainLayout } from "@/components/layout/MainLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -94,19 +95,18 @@ export default function ChangePassword() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-6">
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center space-y-2">
-          <div className="mx-auto bg-primary/10 p-3 rounded-full w-fit mb-2">
-            <Shield className="h-8 w-8 text-primary" />
-          </div>
-          <h2 className="text-2xl font-bold">Change Password</h2>
-          <p className="text-muted-foreground text-sm">
-            {user?.forcePasswordChange
-              ? "You must change your password before continuing."
-              : "Update your password for security."}
-          </p>
-        </CardHeader>
+    <MainLayout title="Change Password">
+      <div className="min-h-[70vh] flex items-center justify-center p-6">
+        <Card className="w-full max-w-md">
+          <CardHeader className="text-center space-y-2">
+            <div className="mx-auto bg-primary/10 p-3 rounded-full w-fit mb-2">
+              <Shield className="h-8 w-8 text-primary" />
+            </div>
+            <h2 className="text-2xl font-bold">Change Password</h2>
+            <p className="text-muted-foreground text-sm">
+              Update your account password for security.
+            </p>
+          </CardHeader>
 
         <CardContent>
           {success ? (
@@ -258,6 +258,7 @@ export default function ChangePassword() {
           )}
         </CardContent>
       </Card>
-    </div>
+      </div>
+    </MainLayout>
   );
 }

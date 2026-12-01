@@ -43,11 +43,6 @@ export function ProtectedRoute({
     return <Redirect to="/login" />;
   }
 
-  // Force password change
-  if (user.forcePasswordChange) {
-    return <Redirect to="/change-password" />;
-  }
-
   // Subscription expired / suspended restriction check
   const isAllowedBillingPath =
     location === "/billing" ||
