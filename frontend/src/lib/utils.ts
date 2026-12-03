@@ -33,7 +33,7 @@ export function getImageUrl(path: string | null | undefined): string {
   if (
     /^https?:\/\//i.test(normalizedPath) ||
     /^data:image\//i.test(normalizedPath) ||
-    normalizedPath.startsWith("/creatives/")
+    normalizedPath.startsWith("/creative-assets/")
   ) {
     return normalizedPath;
   }

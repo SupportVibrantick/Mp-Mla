@@ -103,7 +103,7 @@ export function DynamicQuickEditor({
               <div className="flex items-center gap-2">
                 <div className="w-10 h-12 bg-white rounded-lg border overflow-hidden shrink-0 flex items-center justify-center">
                   <img
-                    src={branding.leaderPhotoUrl ? getImageUrl(branding.leaderPhotoUrl) : "/creatives/default-leader.jpg"}
+                    src={branding.leaderPhotoUrl ? getImageUrl(branding.leaderPhotoUrl) : "/creative-assets/default-leader.jpg"}
                     alt="Leader"
                     className="w-full h-full object-cover"
                   />
@@ -120,7 +120,7 @@ export function DynamicQuickEditor({
               <div className="flex items-center gap-2">
                 <div className="w-10 h-10 bg-white rounded-lg border overflow-hidden shrink-0 flex items-center justify-center p-1">
                   <img
-                    src={branding.partyLogoUrl ? getImageUrl(branding.partyLogoUrl) : "/creatives/default-party-logo.jpg"}
+                    src={branding.partyLogoUrl ? getImageUrl(branding.partyLogoUrl) : "/creative-assets/default-party-logo.jpg"}
                     alt="Logo"
                     className="w-full h-full object-contain"
                   />

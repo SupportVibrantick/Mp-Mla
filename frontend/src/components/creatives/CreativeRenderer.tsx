@@ -78,10 +78,10 @@ export function CreativeRenderer({
       return slotValues[elem.binding];
     }
     if (elem.dynamicToken === "{{leaderPhoto}}" || elem.url === "{{leaderPhoto}}" || elem.type === "leader_photo") {
-      return branding?.leaderPhotoUrl || settings?.representative_photo || "/creatives/default-leader.jpg";
+      return branding?.leaderPhotoUrl || settings?.representative_photo || "/creative-assets/default-leader.jpg";
     }
     if (elem.dynamicToken === "{{partyLogo}}" || elem.url === "{{partyLogo}}" || elem.type === "logo") {
-      return branding?.partyLogoUrl || settings?.party_logo_url || settings?.brand_logo_url || "/creatives/default-party-logo.jpg";
+      return branding?.partyLogoUrl || settings?.party_logo_url || settings?.brand_logo_url || "/creative-assets/default-party-logo.jpg";
     }
     return elem.url || "";
   };

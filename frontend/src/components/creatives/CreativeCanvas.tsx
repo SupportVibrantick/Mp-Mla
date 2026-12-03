@@ -107,7 +107,7 @@ export function CreativeCanvas({
       return (
         branding?.leaderPhotoUrl ||
         settings?.representative_photo ||
-        (url && !url.includes("{{") ? url : "/creatives/default-leader.jpg")
+        (url && !url.includes("{{") ? url : "/creative-assets/default-leader.jpg")
       );
     }
     if (token === "{{partyLogo}}" || url === "{{partyLogo}}" || type === "logo") {
@@ -115,7 +115,7 @@ export function CreativeCanvas({
         branding?.partyLogoUrl ||
         settings?.party_logo_url ||
         settings?.brand_logo_url ||
-        (url && !url.includes("{{") ? url : "/creatives/default-party-logo.jpg")
+        (url && !url.includes("{{") ? url : "/creative-assets/default-party-logo.jpg")
       );
     }
     return url || "";
