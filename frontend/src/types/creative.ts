@@ -122,8 +122,20 @@ export interface CanvasElement {
   shadowBlur?: number;
 
   // Shape specific
-  shapeType?: "rectangle" | "circle" | "badge" | "banner" | "tricolor_strip" | "divider";
+  shapeType?:
+    | "rectangle"
+    | "circle"
+    | "badge"
+    | "banner"
+    | "tricolor_strip"
+    | "divider"
+    | "wave_top"
+    | "wave_bottom"
+    | "brush_highlight"
+    | "marigold_garland"
+    | "crowd_fade";
   backgroundColor?: string;
+  accentColor?: string;
 
   // Dynamic template protections
   dynamic?: boolean;

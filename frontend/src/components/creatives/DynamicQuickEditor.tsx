@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getImageUrl } from "@/lib/utils";
 import { QuickEditField, CreativeTemplateDef } from "@/types/creative";
+import { CREATIVE_THEMES, CreativeThemePreset } from "@/data/creativeThemes";
 import {
   Upload,
   UserCheck,
@@ -45,6 +46,7 @@ interface DynamicQuickEditorProps {
   onSetActiveBg?: (val: string) => void;
   activeThemeColor?: string;
   onSetActiveThemeColor?: (val: string) => void;
+  onApplyTheme?: (theme: CreativeThemePreset) => void;
 }
 
 export function DynamicQuickEditor({
@@ -60,8 +62,8 @@ export function DynamicQuickEditor({
   onSetActiveBg,
   activeThemeColor,
   onSetActiveThemeColor,
+  onApplyTheme,
 }: DynamicQuickEditorProps) {
-  const [showBrandDetails, setShowBrandDetails] = React.useState(false);
   const [showStyleOptions, setShowStyleOptions] = React.useState(false);
 
   // Default schema fallback if template doesn't specify one
@@ -76,114 +78,81 @@ export function DynamicQuickEditor({
         ];
 
   return (
-    <Card className="rounded-3xl border-slate-200 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900">
+    <Card className="rounded-2xl border-slate-200/90 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900">
       <CardContent className="p-4 space-y-4 text-xs">
         {/* Editor Header */}
-        <div className="flex items-center justify-between border-b pb-3 border-slate-100 dark:border-slate-800">
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="font-bold text-slate-900 dark:text-white text-base">Quick Edit</h2>
-              <Badge className="bg-emerald-50 text-[#047857] border-emerald-200 text-[10px] font-bold">
-                ✓ Template Driven
-              </Badge>
-            </div>
-            <p className="text-[11px] text-slate-500 mt-0.5">
-              Editing: <span className="font-bold text-[#047857]">{activeTemplate.name}</span>
+        <div className="flex items-center justify-between border-b pb-2.5 border-slate-100 dark:border-slate-800">
+          <div className="min-w-0">
+            <h2 className="font-bold text-slate-900 dark:text-white text-sm">Poster Content</h2>
+            <p className="text-[11px] text-slate-500 truncate">
+              {activeTemplate.name}
             </p>
           </div>
-
-          {onOpenAdvancedEdit && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={onOpenAdvancedEdit}
-              className="rounded-xl text-xs font-bold border-slate-200 text-slate-700 hover:text-indigo-600"
-            >
-              <Sliders className="w-3.5 h-3.5 mr-1 text-[#047857]" /> Advanced
-            </Button>
-          )}
         </div>
 
-        {/* ── 1. COLLAPSED OFFICIAL BRANDING CARD ────────────────── */}
-        <div className="p-3 bg-emerald-50/40 dark:bg-slate-800/40 rounded-2xl border border-emerald-200/60 dark:border-slate-800 space-y-2">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Building2 className="w-4 h-4 text-[#047857]" />
-              <div>
-                <span className="font-bold text-slate-900 dark:text-white text-xs">Official Branding Applied</span>
-                <p className="text-[10px] text-slate-500">
-                  {branding.representativeName || "Shri Representative"} • {branding.designation || "MLA"}
-                </p>
-              </div>
-            </div>
-            <button
-              onClick={() => setShowBrandDetails(!showBrandDetails)}
-              className="text-[11px] font-bold text-[#047857] hover:underline flex items-center gap-0.5"
-            >
-              {showBrandDetails ? "Hide" : "Customize"} {showBrandDetails ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-            </button>
+        {/* ── 1. OFFICIAL BRANDING (ALWAYS VISIBLE) ────────────────── */}
+        <div className="p-3 bg-emerald-50/40 dark:bg-slate-800/40 rounded-xl border border-emerald-200/60 dark:border-slate-800 space-y-3">
+          <div className="flex items-center gap-2">
+            <Building2 className="w-4 h-4 text-[#047857] shrink-0" />
+            <span className="font-bold text-slate-900 dark:text-white text-xs">Official Branding</span>
           </div>
 
-          {showBrandDetails && (
-            <div className="pt-2 space-y-3 border-t border-emerald-100 dark:border-slate-700">
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-1">
-                  <Label className="text-[10px] font-bold text-slate-600">Leader Photo</Label>
-                  <div className="flex items-center gap-2">
-                    <div className="w-10 h-12 bg-slate-100 rounded-lg border overflow-hidden shrink-0 flex items-center justify-center">
-                      {branding.leaderPhotoUrl ? (
-                        <img src={getImageUrl(branding.leaderPhotoUrl)} alt="Leader" className="w-full h-full object-cover" />
-                      ) : (
-                        <UserCheck className="w-5 h-5 text-slate-400" />
-                      )}
-                    </div>
-                    <label className="px-2 py-1 bg-white border rounded-lg text-[10px] font-bold cursor-pointer hover:bg-slate-50">
-                      Upload
-                      <input type="file" accept="image/*" className="hidden" onChange={(e) => onFileUpload(e, "leader")} />
-                    </label>
-                  </div>
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="space-y-1">
+              <Label className="text-[10px] font-bold text-slate-600 dark:text-slate-300">Leader Photo</Label>
+              <div className="flex items-center gap-2">
+                <div className="w-10 h-12 bg-white rounded-lg border overflow-hidden shrink-0 flex items-center justify-center">
+                  <img
+                    src={branding.leaderPhotoUrl ? getImageUrl(branding.leaderPhotoUrl) : "/creatives/default-leader.jpg"}
+                    alt="Leader"
+                    className="w-full h-full object-cover"
+                  />
                 </div>
-
-                <div className="space-y-1">
-                  <Label className="text-[10px] font-bold text-slate-600">Party Logo</Label>
-                  <div className="flex items-center gap-2">
-                    <div className="w-10 h-10 bg-slate-100 rounded-lg border overflow-hidden shrink-0 flex items-center justify-center p-1">
-                      {branding.partyLogoUrl ? (
-                        <img src={getImageUrl(branding.partyLogoUrl)} alt="Logo" className="w-full h-full object-contain" />
-                      ) : (
-                        <ImageIcon className="w-5 h-5 text-slate-400" />
-                      )}
-                    </div>
-                    <label className="px-2 py-1 bg-white border rounded-lg text-[10px] font-bold cursor-pointer hover:bg-slate-50">
-                      Upload
-                      <input type="file" accept="image/*" className="hidden" onChange={(e) => onFileUpload(e, "logo")} />
-                    </label>
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <Input
-                  placeholder="Representative Name"
-                  value={branding.representativeName}
-                  onChange={(e) => onUpdateBranding({ representativeName: e.target.value })}
-                  className="h-8 text-xs font-bold rounded-xl bg-white"
-                />
-                <Input
-                  placeholder="Title & Constituency"
-                  value={branding.designation}
-                  onChange={(e) => onUpdateBranding({ designation: e.target.value })}
-                  className="h-8 text-xs rounded-xl bg-white"
-                />
-                <Input
-                  placeholder="Footer Banner Slogan"
-                  value={branding.footerText}
-                  onChange={(e) => onUpdateBranding({ footerText: e.target.value })}
-                  className="h-8 text-xs rounded-xl bg-white"
-                />
+                <label className="px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-[10px] font-bold cursor-pointer hover:bg-slate-50">
+                  Change
+                  <input type="file" accept="image/*" className="hidden" onChange={(e) => onFileUpload(e, "leader")} />
+                </label>
               </div>
             </div>
-          )}
+
+            <div className="space-y-1">
+              <Label className="text-[10px] font-bold text-slate-600 dark:text-slate-300">Party Logo</Label>
+              <div className="flex items-center gap-2">
+                <div className="w-10 h-10 bg-white rounded-lg border overflow-hidden shrink-0 flex items-center justify-center p-1">
+                  <img
+                    src={branding.partyLogoUrl ? getImageUrl(branding.partyLogoUrl) : "/creatives/default-party-logo.jpg"}
+                    alt="Logo"
+                    className="w-full h-full object-contain"
+                  />
+                </div>
+                <label className="px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-[10px] font-bold cursor-pointer hover:bg-slate-50">
+                  Change
+                  <input type="file" accept="image/*" className="hidden" onChange={(e) => onFileUpload(e, "logo")} />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Input
+              placeholder="Representative Name"
+              value={branding.representativeName}
+              onChange={(e) => onUpdateBranding({ representativeName: e.target.value })}
+              className="h-8 text-xs font-bold rounded-xl bg-white dark:bg-slate-900"
+            />
+            <Input
+              placeholder="Title & Constituency"
+              value={branding.designation}
+              onChange={(e) => onUpdateBranding({ designation: e.target.value })}
+              className="h-8 text-xs rounded-xl bg-white dark:bg-slate-900"
+            />
+            <Input
+              placeholder="Footer Banner Slogan"
+              value={branding.footerText}
+              onChange={(e) => onUpdateBranding({ footerText: e.target.value })}
+              className="h-8 text-xs rounded-xl bg-white dark:bg-slate-900"
+            />
+          </div>
         </div>
 
         {/* ── 2. DYNAMICALLY RENDERED SCHEMA FIELDS ─────────────── */}
@@ -232,7 +201,7 @@ export function DynamicQuickEditor({
         </div>
 
         {/* ── 3. OPTIONAL STYLE SECTION ────────────────────────── */}
-        {(onSetActiveBg || onSetActiveThemeColor) && (
+        {(onApplyTheme || onSetActiveBg || onSetActiveThemeColor) && (
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
             <button
               onClick={() => setShowStyleOptions(!showStyleOptions)}
@@ -243,6 +212,34 @@ export function DynamicQuickEditor({
               </span>
               {showStyleOptions ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
             </button>
+
+            {showStyleOptions && onApplyTheme && (
+              <div className="pt-2 flex items-center gap-2.5">
+                {CREATIVE_THEMES.slice(0, 4).map((theme) => {
+                  const isActive =
+                    activeBg === theme.background &&
+                    activeThemeColor?.toLowerCase() === theme.primary.toLowerCase();
+                  return (
+                    <button
+                      key={theme.id}
+                      onClick={() => onApplyTheme(theme)}
+                      title={theme.name}
+                      style={{ background: theme.background }}
+                      className={`w-8 h-8 rounded-full border-2 flex items-center justify-center transition-all ${
+                        isActive
+                          ? "border-[#047857] ring-2 ring-[#047857]/30 scale-110"
+                          : "border-slate-200 hover:scale-105"
+                      }`}
+                    >
+                      <span
+                        className="w-3 h-3 rounded-full border border-white/80"
+                        style={{ backgroundColor: theme.primary }}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
       </CardContent>

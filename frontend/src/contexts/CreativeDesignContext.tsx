@@ -8,6 +8,7 @@ import {
 import { useSystemSettings } from "@/contexts/SettingsContext";
 import { getTemplateElements } from "@/data/templateElementGenerator";
 import { MASTER_CREATIVE_TEMPLATES } from "@/data/creativeTemplates";
+import { CreativeThemePreset } from "@/data/creativeThemes";
 import api from "@/lib/api";
 
 export interface CreativeDesignState {
@@ -58,6 +59,7 @@ interface CreativeDesignContextType {
   updateCanvas: (fields: Partial<CreativeDesignState["canvas"]>) => void;
   updateBranding: (fields: Partial<CreativeDesignState["branding"]>) => void;
   updateTheme: (fields: Partial<CreativeDesignState["theme"]>) => void;
+  applyThemePreset: (preset: CreativeThemePreset) => void;
   updateSettings: (fields: Partial<CreativeDesignState["settings"]>) => void;
   setSlotValue: (key: string, value: string) => void;
   loadTemplate: (template: CreativeTemplateDef) => void;
@@ -234,6 +236,96 @@ export const CreativeDesignProvider: React.FC<{ children: React.ReactNode }> = (
   const updateTheme = (fields: Partial<CreativeDesignState["theme"]>) => {
     setDesignState((prev) => {
       const next = { ...prev, theme: { ...prev.theme, ...fields } };
+      pushHistory(next);
+      return next;
+    });
+  };
+
+  const applyThemePreset = (preset: CreativeThemePreset) => {
+    setDesignState((prev) => {
+      const updatedElements = prev.elements.map((el) => {
+        if (el.id.includes("header-accent")) {
+          return { ...el, backgroundColor: preset.headerAccentBg };
+        }
+        if (el.id === "wave-top-header" || el.id === "wave-bottom-ribbon") {
+          return { ...el, backgroundColor: preset.secondary, accentColor: preset.primary };
+        }
+        if (el.id === "brush-accent") {
+          return { ...el, backgroundColor: preset.primary, accentColor: preset.accent };
+        }
+        if (el.id === "crowd-backdrop") {
+          return { ...el, backgroundColor: preset.primary };
+        }
+        if (el.id === "top-slogan-badge") {
+          return { ...el, color: preset.headingColor };
+        }
+        if (el.id === "footer-banner" || el.type === "footer") {
+          return { ...el, backgroundColor: preset.footerBg, color: preset.footerText };
+        }
+        if (el.id === "leader-title") {
+          return {
+            ...el,
+            backgroundColor: preset.leaderCardBg,
+            color: preset.leaderCardText,
+            borderColor: preset.cardBorder,
+          };
+        }
+        if (el.id === "leader-photo") {
+          return {
+            ...el,
+            borderColor: preset.isDark ? preset.primary : "#ffffff",
+          };
+        }
+        if (el.id === "main-heading") {
+          return { ...el, color: preset.headingColor };
+        }
+        if (el.id === "subheading-text") {
+          return { ...el, color: preset.subheadingColor };
+        }
+        if (
+          el.id === "message-text" ||
+          el.id === "message-card" ||
+          el.id === "bullet-list-card" ||
+          el.id === "date-box" ||
+          el.id === "time-box" ||
+          el.id === "venue-box" ||
+          el.id === "highlights-card"
+        ) {
+          return {
+            ...el,
+            backgroundColor: preset.cardBg,
+            borderColor: preset.cardBorder,
+            color: preset.textColor,
+          };
+        }
+        if (
+          el.id === "blessing-pill" ||
+          el.id === "pillars-pill" ||
+          el.id === "status-pill" ||
+          el.id === "cta-pill"
+        ) {
+          return {
+            ...el,
+            backgroundColor: preset.pillBg,
+            color: preset.pillText,
+          };
+        }
+        return el;
+      });
+
+      const next: CreativeDesignState = {
+        ...prev,
+        canvas: {
+          ...prev.canvas,
+          background: preset.background,
+        },
+        theme: {
+          primary: preset.primary,
+          secondary: preset.secondary,
+          accent: preset.accent,
+        },
+        elements: updatedElements,
+      };
       pushHistory(next);
       return next;
     });
@@ -545,6 +637,7 @@ export const CreativeDesignProvider: React.FC<{ children: React.ReactNode }> = (
         updateCanvas,
         updateBranding,
         updateTheme,
+        applyThemePreset,
         updateSettings,
         setSlotValue,
         loadTemplate,

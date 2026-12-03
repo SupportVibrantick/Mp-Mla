@@ -13,7 +13,7 @@ import { toPng, toJpeg } from "html-to-image";
 
 // Context & Types
 import { CreativeDesignProvider, useCreativeDesign } from "@/contexts/CreativeDesignContext";
-import { CreativeTemplateDef, SavedCreativeItem, CreativeFormat, CreativeCategory } from "@/types/creative";
+import { CreativeTemplateDef, SavedCreativeItem, CreativeCategory } from "@/types/creative";
 import { MASTER_CREATIVE_TEMPLATES } from "@/data/creativeTemplates";
 
 // Studio Components
@@ -27,9 +27,7 @@ import { CreativeCanvas } from "@/components/creatives/CreativeCanvas";
 import { TextElementsPanel } from "@/components/creatives/TextElementsPanel";
 import { BrandKitPanel, BrandKitData } from "@/components/creatives/BrandKitPanel";
 import { BackgroundPanel } from "@/components/creatives/BackgroundPanel";
-import { LayersPanel } from "@/components/creatives/LayersPanel";
 import { ElementPropertiesPanel } from "@/components/creatives/ElementPropertiesPanel";
-import { FormatSwitcher } from "@/components/creatives/FormatSwitcher";
 
 import {
   FileText,
@@ -46,14 +44,11 @@ import {
   Check,
   Loader2,
   Plus,
-  Layers,
-  Sparkles,
-  MousePointerClick,
-  Info,
+  SlidersHorizontal,
 } from "lucide-react";
 
 type StudioView = "landing" | "templates" | "editor" | "brand" | "saved";
-type EditorTab = "content" | "elements" | "background" | "brand" | "layers";
+type EditorTab = "content" | "customize";
 
 function CreativeStudioInner() {
   const { settings } = useSystemSettings();
@@ -71,6 +66,7 @@ function CreativeStudioInner() {
     updateCanvas,
     updateBranding,
     updateTheme,
+    applyThemePreset,
     setSlotValue,
     loadTemplate,
     addElement,
@@ -78,7 +74,6 @@ function CreativeStudioInner() {
     deleteElement,
     duplicateElement,
     reorderElement,
-    changeFormat,
     undo,
     redo,
     saveDesign,
@@ -86,8 +81,8 @@ function CreativeStudioInner() {
     startBlankCanvas,
   } = useCreativeDesign();
 
-  // UNIFIED STUDIO VIEW
-  const [studioView, setStudioView] = useState<StudioView>("landing");
+  // UNIFIED STUDIO VIEW — directly open Studio Editor
+  const [studioView, setStudioView] = useState<StudioView>("editor");
   const [editorTab, setEditorTab] = useState<EditorTab>("content");
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [favorites, setFavorites] = useState<string[]>([]);
@@ -276,58 +271,102 @@ function CreativeStudioInner() {
 
   return (
     <MainLayout title="Creative Studio">
-      <div className="space-y-4 pb-12 font-sans">
-        {/* ── 1. TOP TITLE & ACTIONS BAR ───────────────────────────── */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-[#047857] flex items-center justify-center font-bold">
-              <Palette className="w-5 h-5" />
+      <div className="space-y-4 pb-8 font-sans">
+        {/* ── UNIFIED MODERN STUDIO TOOLBAR ────────────────────────── */}
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 px-4 py-2.5 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs">
+          {/* Left: Editable Title + Save Status */}
+          <div className="flex items-center gap-2.5 min-w-0 flex-1 max-w-xs">
+            <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-[#047857] flex items-center justify-center shrink-0">
+              <Palette className="w-4 h-4" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <input
-                  value={designState.metadata.title}
-                  onChange={(e) => updateMetadata({ title: e.target.value })}
-                  className="text-lg font-bold text-slate-900 dark:text-white bg-transparent border-b border-transparent hover:border-slate-300 focus:border-[#047857] focus:outline-none px-1 rounded transition-colors"
-                />
-                <Badge variant="outline" className="text-[10px] font-bold uppercase bg-emerald-50 text-[#047857] border-emerald-200">
-                  {saveStatus === "saving" ? (
-                    <span className="flex items-center gap-1"><Loader2 className="w-3 h-3 animate-spin" /> Saving...</span>
-                  ) : saveStatus === "saved" ? (
-                    <span className="flex items-center gap-1"><Check className="w-3 h-3 text-[#047857]" /> Saved</span>
-                  ) : (
-                    "Unsaved"
-                  )}
-                </Badge>
-              </div>
-              <p className="text-xs text-slate-500">
-                Design constituency posters, birthday greetings, meetings, and public notices in one unified studio.
-              </p>
+            <div className="min-w-0 flex-1">
+              <input
+                value={designState.metadata.title}
+                onChange={(e) => updateMetadata({ title: e.target.value })}
+                className="w-full text-sm font-bold text-slate-900 dark:text-white bg-transparent border-b border-transparent hover:border-slate-300 focus:border-[#047857] focus:outline-none px-1 py-0.5 rounded transition-colors truncate"
+              />
             </div>
+            <span className="text-[10px] font-semibold text-slate-400 shrink-0 flex items-center gap-1">
+              {saveStatus === "saving" ? (
+                <>
+                  <Loader2 className="w-3 h-3 animate-spin text-[#047857]" /> Saving
+                </>
+              ) : saveStatus === "saved" ? (
+                <>
+                  <Check className="w-3 h-3 text-[#047857]" /> Saved
+                </>
+              ) : (
+                "Draft"
+              )}
+            </span>
           </div>
 
-          {/* Top Header Action Buttons (Auto Fix removed) */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl border border-slate-200">
+          {/* Center: Clean Segmented View Switcher */}
+          <div className="flex items-center gap-1 bg-slate-100/90 dark:bg-slate-800 p-1 rounded-xl border border-slate-200/60 dark:border-slate-700">
+            <button
+              onClick={() => setStudioView("editor")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                studioView === "editor"
+                  ? "bg-white dark:bg-slate-900 text-[#047857] shadow-xs"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+              }`}
+            >
+              <Wand2 className="w-3.5 h-3.5" /> Editor
+            </button>
+            <button
+              onClick={() => setStudioView("templates")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                studioView === "templates"
+                  ? "bg-white dark:bg-slate-900 text-[#047857] shadow-xs"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" /> Templates
+            </button>
+            <button
+              onClick={() => setStudioView("brand")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                studioView === "brand"
+                  ? "bg-white dark:bg-slate-900 text-[#047857] shadow-xs"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+              }`}
+            >
+              <Building2 className="w-3.5 h-3.5" /> Brand Kit
+            </button>
+            <button
+              onClick={() => setStudioView("saved")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                studioView === "saved"
+                  ? "bg-white dark:bg-slate-900 text-[#047857] shadow-xs"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+              }`}
+            >
+              <FolderHeart className="w-3.5 h-3.5" /> Saved ({savedCreativesData?.length || 0})
+            </button>
+          </div>
+
+          {/* Right: Compact Action Controls */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-200/70 dark:border-slate-700">
               <Button
                 size="icon"
                 variant="ghost"
                 onClick={undo}
                 disabled={!canUndo}
-                title="Undo (Ctrl+Z)"
-                className="h-8 w-8 rounded-xl text-slate-700 dark:text-slate-200"
+                title="Undo"
+                className="h-7 w-7 rounded-lg text-slate-600 dark:text-slate-300"
               >
-                <Undo2 className="w-4 h-4" />
+                <Undo2 className="w-3.5 h-3.5" />
               </Button>
               <Button
                 size="icon"
                 variant="ghost"
                 onClick={redo}
                 disabled={!canRedo}
-                title="Redo (Ctrl+Shift+Z)"
-                className="h-8 w-8 rounded-xl text-slate-700 dark:text-slate-200"
+                title="Redo"
+                className="h-7 w-7 rounded-lg text-slate-600 dark:text-slate-300"
               >
-                <Redo2 className="w-4 h-4" />
+                <Redo2 className="w-3.5 h-3.5" />
               </Button>
             </div>
 
@@ -335,81 +374,17 @@ function CreativeStudioInner() {
               variant="outline"
               size="sm"
               onClick={handleSaveDraft}
-              className="rounded-xl font-bold text-xs bg-white shadow-sm border-slate-200"
+              className="h-8 rounded-xl font-semibold text-xs bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 px-3"
             >
-              <Save className="w-3.5 h-3.5 mr-1.5 text-slate-600" /> Save Draft
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleGenerateShare}
-              className="rounded-xl font-bold text-xs bg-white border-slate-200 text-slate-700"
-            >
-              <Share2 className="w-3.5 h-3.5 mr-1.5 text-slate-600" /> Share
+              <Save className="w-3.5 h-3.5 mr-1.5 text-slate-500" /> Save
             </Button>
             <Button
               size="sm"
               onClick={() => setExportModalOpen(true)}
-              className="rounded-xl font-bold text-xs bg-[#047857] hover:bg-[#064e3b] text-white shadow-md px-4"
+              className="h-8 rounded-xl font-bold text-xs bg-[#047857] hover:bg-[#064e3b] text-white shadow-xs px-3.5"
             >
-              <Download className="w-3.5 h-3.5 mr-1.5" /> Download Poster
+              <Download className="w-3.5 h-3.5 mr-1.5" /> Download
             </Button>
-          </div>
-        </div>
-
-        {/* ── 2. WORKSPACE NAVIGATION BAR ───────────────────────────── */}
-        <div className="bg-white dark:bg-slate-900 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
-          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
-            <button
-              onClick={() => setStudioView("landing")}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 border-b-2 ${
-                studioView === "landing"
-                  ? "border-[#047857] text-[#047857] bg-emerald-50/50 dark:bg-emerald-950/30"
-                  : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900"
-              }`}
-            >
-              <Plus className="w-4 h-4" /> Create Creative
-            </button>
-            <button
-              onClick={() => setStudioView("templates")}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 border-b-2 ${
-                studioView === "templates"
-                  ? "border-[#047857] text-[#047857] bg-emerald-50/50 dark:bg-emerald-950/30"
-                  : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900"
-              }`}
-            >
-              <LayoutGrid className="w-4 h-4" /> Templates (4)
-            </button>
-            <button
-              onClick={() => setStudioView("editor")}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 border-b-2 ${
-                studioView === "editor"
-                  ? "border-[#047857] text-[#047857] bg-emerald-50/50 dark:bg-emerald-950/30 shadow-xs"
-                  : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900"
-              }`}
-            >
-              <Wand2 className="w-4 h-4 text-[#047857]" /> Studio Editor
-            </button>
-            <button
-              onClick={() => setStudioView("brand")}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 border-b-2 ${
-                studioView === "brand"
-                  ? "border-[#047857] text-[#047857] bg-emerald-50/50 dark:bg-emerald-950/30"
-                  : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900"
-              }`}
-            >
-              <Building2 className="w-4 h-4" /> Brand Kit
-            </button>
-            <button
-              onClick={() => setStudioView("saved")}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 border-b-2 ${
-                studioView === "saved"
-                  ? "border-[#047857] text-[#047857] bg-emerald-50/50 dark:bg-emerald-950/30"
-                  : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900"
-              }`}
-            >
-              <FolderHeart className="w-4 h-4" /> My Creatives ({savedCreativesData?.length || 0})
-            </button>
           </div>
         </div>
 
@@ -434,9 +409,9 @@ function CreativeStudioInner() {
             }}
             onStartBlank={() => {
               startBlankCanvas("SQUARE_POST");
-              setEditorTab("elements");
+              setEditorTab("customize");
               setStudioView("editor");
-              toast({ title: "Blank Canvas Created", description: "Start creating your design by adding text, elements, or background." });
+              toast({ title: "Blank Canvas Created", description: "Start creating your design." });
             }}
           />
         )}
@@ -509,63 +484,38 @@ function CreativeStudioInner() {
               setStudioView("editor");
               toast({ title: "Design Duplicated", description: "Copied into workspace." });
             }}
-            onShareCreative={async (id) => {
-              const res = await api.post(`/admin/creatives/saved/${id}/share`);
-              setShareUrl(res.data?.data?.shareUrl || `${window.location.origin}/creatives/shared/${id}`);
-              setShareModalOpen(true);
-            }}
           />
         )}
 
-        {/* VIEW 5: UNIFIED STUDIO EDITOR (Merged Quick Edit + Elements + BG + Brand + Layers + Properties + Canvas) */}
+        {/* VIEW 5: CLEAN 2-COLUMN MINIMAL STUDIO EDITOR */}
         {studioView === "editor" && (
-          <div className="grid grid-cols-1 lg:grid-cols-[340px_minmax(0,1fr)_300px] gap-4 items-start">
-            {/* ── LEFT SIDEBAR TABS (Content, Elements, BG, Brand, Layers) ── */}
+          <div className="grid grid-cols-1 lg:grid-cols-[380px_minmax(0,1fr)] gap-5 items-start">
+            {/* ── LEFT COLUMN: MINIMAL EDIT PANEL (Content / Customize) ── */}
             <div className="space-y-3">
-              <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-700">
+              <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-2xl border border-slate-200 dark:border-slate-700">
                 <button
                   onClick={() => setEditorTab("content")}
-                  className={`px-2 py-1.5 rounded-xl text-[11px] font-bold flex-1 transition-all ${
-                    editorTab === "content" ? "bg-white shadow text-[#047857]" : "text-slate-600 hover:text-slate-900"
+                  className={`px-3 py-2 rounded-xl text-xs font-bold flex-1 transition-all flex items-center justify-center gap-1.5 ${
+                    editorTab === "content"
+                      ? "bg-white dark:bg-slate-900 shadow-sm text-[#047857]"
+                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
                   }`}
                 >
-                  Content
+                  <FileText className="w-3.5 h-3.5" /> Edit Content
                 </button>
                 <button
-                  onClick={() => setEditorTab("elements")}
-                  className={`px-2 py-1.5 rounded-xl text-[11px] font-bold flex-1 transition-all ${
-                    editorTab === "elements" ? "bg-white shadow text-[#047857]" : "text-slate-600 hover:text-slate-900"
+                  onClick={() => setEditorTab("customize")}
+                  className={`px-3 py-2 rounded-xl text-xs font-bold flex-1 transition-all flex items-center justify-center gap-1.5 ${
+                    editorTab === "customize"
+                      ? "bg-white dark:bg-slate-900 shadow-sm text-[#047857]"
+                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
                   }`}
                 >
-                  Elements
-                </button>
-                <button
-                  onClick={() => setEditorTab("background")}
-                  className={`px-2 py-1.5 rounded-xl text-[11px] font-bold flex-1 transition-all ${
-                    editorTab === "background" ? "bg-white shadow text-[#047857]" : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  BG
-                </button>
-                <button
-                  onClick={() => setEditorTab("brand")}
-                  className={`px-2 py-1.5 rounded-xl text-[11px] font-bold flex-1 transition-all ${
-                    editorTab === "brand" ? "bg-white shadow text-[#047857]" : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  Brand
-                </button>
-                <button
-                  onClick={() => setEditorTab("layers")}
-                  className={`px-2 py-1.5 rounded-xl text-[11px] font-bold flex-1 transition-all ${
-                    editorTab === "layers" ? "bg-white shadow text-[#047857]" : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  Layers
+                  <SlidersHorizontal className="w-3.5 h-3.5" /> Style & Elements
                 </button>
               </div>
 
-              {/* TAB 1: CONTENT / QUICK EDIT FIELDS */}
+              {/* TAB 1: MINIMAL QUICK CONTENT EDITOR */}
               {editorTab === "content" && (
                 <DynamicQuickEditor
                   activeTemplate={activeTemplate}
@@ -575,139 +525,73 @@ function CreativeStudioInner() {
                   branding={designState.branding}
                   onUpdateBranding={updateBranding}
                   onFileUpload={handleFileUpload}
-                />
-              )}
-
-              {/* TAB 2: TEXT & STICKER ELEMENTS */}
-              {editorTab === "elements" && (
-                <TextElementsPanel
-                  onAddElement={(element) => {
-                    addElement(element);
-                    toast({ title: "Element Added", description: `Inserted ${element.name || "element"} onto canvas.` });
+                  activeBg={designState.canvas.background}
+                  onSetActiveBg={(bg) => updateCanvas({ background: bg })}
+                  activeThemeColor={designState.theme.primary}
+                  onApplyTheme={(theme) => {
+                    applyThemePreset(theme);
                   }}
                 />
               )}
 
-              {/* TAB 3: BACKGROUND PICKER */}
-              {editorTab === "background" && (
-                <BackgroundPanel
-                  canvasBackground={designState.canvas.background}
-                  setCanvasBackground={(bg) => updateCanvas({ background: bg })}
-                />
-              )}
-
-              {/* TAB 4: BRAND KIT PROFILE */}
-              {editorTab === "brand" && (
-                <BrandKitPanel
-                  onApplyBrandKit={(brandData: BrandKitData) => {
-                    updateBranding({
-                      representativeName: brandData.representativeName,
-                      designation: brandData.designation,
-                      leaderPhotoUrl: brandData.leaderPhotoUrl || designState.branding.leaderPhotoUrl,
-                      partyLogoUrl: brandData.partyLogoUrl || designState.branding.partyLogoUrl,
-                      footerText: brandData.footerText,
-                    });
-                    toast({ title: "Brand Applied", description: "Official branding updated on poster." });
-                  }}
-                />
-              )}
-
-              {/* TAB 5: LAYERS MANAGER */}
-              {editorTab === "layers" && (
-                <LayersPanel
-                  layers={designState.elements}
-                  selectedLayerId={selectedElementId}
-                  onSelectLayer={(id) => setSelectedElementId(id)}
-                  onUpdateLayer={(id, updated) => updateElement(id, updated)}
-                  onDeleteLayer={(id) => deleteElement(id)}
-                  onDuplicateLayer={(id) => duplicateElement(id)}
-                  onMoveLayer={(index, dir) => {
-                    const elem = designState.elements[index];
-                    if (elem) reorderElement(elem.id, dir === "up" ? "up" : "down");
-                  }}
-                  onAddTextLayer={() => addElement({ type: "text", text: "New Text Element", fontSize: 28 })}
-                />
-              )}
-            </div>
-
-            {/* ── CENTER LIVE CANVAS WORKSPACE ───────────────────────── */}
-            <div className="space-y-3">
-              <Card className="rounded-3xl border-slate-200 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900">
-                <CardContent className="p-4 space-y-3">
-                  {/* Format Switcher (Safe Line removed) */}
-                  <FormatSwitcher
-                    selectedFormat={designState.metadata.format}
-                    onSelectFormat={(fmtId) => changeFormat(fmtId as CreativeFormat)}
-                  />
-
-                  {/* Real-Time Interactive Canvas */}
-                  <CreativeCanvas
-                    canvasWidth={designState.canvas.width}
-                    canvasHeight={designState.canvas.height}
+              {/* TAB 2: MINIMAL STYLE, BACKGROUND & SELECTED ELEMENT */}
+              {editorTab === "customize" && (
+                <div className="space-y-3">
+                  {selectedElement && (
+                    <ElementPropertiesPanel
+                      selectedElement={selectedElement}
+                      onUpdateElement={(updated) => {
+                        if (selectedElementId) updateElement(selectedElementId, updated);
+                      }}
+                      onReorderElement={(dir) => {
+                        if (selectedElementId) reorderElement(selectedElementId, dir);
+                      }}
+                    />
+                  )}
+                  <BackgroundPanel
                     canvasBackground={designState.canvas.background}
-                    elements={designState.elements}
-                    selectedElementId={selectedElementId}
-                    onSelectElement={setSelectedElementId}
-                    onUpdateElement={updateElement}
-                    onDeleteElement={deleteElement}
-                    onDuplicateElement={duplicateElement}
+                    setCanvasBackground={(bg) => updateCanvas({ background: bg })}
+                    activeThemePrimary={designState.theme.primary}
+                    onApplyTheme={(theme) => applyThemePreset(theme)}
                   />
-                </CardContent>
-              </Card>
+                  <TextElementsPanel
+                    onAddElement={(element) => {
+                      addElement(element);
+                      toast({ title: "Added", description: `Inserted ${element.name || "element"} onto poster.` });
+                    }}
+                  />
+                </div>
+              )}
             </div>
 
-            {/* ── RIGHT PROPERTIES INSPECTOR / QUICK ACTIONS ─────────── */}
-            <div>
-              {selectedElement ? (
-                <ElementPropertiesPanel
-                  selectedElement={selectedElement}
-                  onUpdateElement={(updated) => {
-                    if (selectedElementId) updateElement(selectedElementId, updated);
+            {/* ── RIGHT COLUMN: CLEAN LIVE POSTER WORKSPACE ─────────── */}
+            <div
+              className="rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-6 flex flex-col items-center justify-center min-h-[600px]"
+              style={{
+                backgroundColor: "#f8fafc",
+                backgroundImage: "radial-gradient(#cbd5e1 1px, transparent 1px)",
+                backgroundSize: "18px 18px",
+              }}
+            >
+              <div className="w-full max-w-[580px] shadow-2xl rounded-2xl overflow-hidden bg-white ring-1 ring-black/5">
+                <CreativeCanvas
+                  canvasWidth={designState.canvas.width}
+                  canvasHeight={designState.canvas.height}
+                  canvasBackground={designState.canvas.background}
+                  elements={designState.elements}
+                  selectedElementId={selectedElementId}
+                  onSelectElement={(id) => {
+                    setSelectedElementId(id);
+                    if (id) setEditorTab("customize");
                   }}
-                  onReorderElement={(dir) => {
-                    if (selectedElementId) reorderElement(selectedElementId, dir);
-                  }}
+                  onUpdateElement={updateElement}
+                  onDeleteElement={deleteElement}
+                  onDuplicateElement={duplicateElement}
                 />
-              ) : (
-                <Card className="rounded-3xl border-slate-200 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900">
-                  <CardContent className="p-4 space-y-4 text-xs">
-                    <div className="flex items-center gap-2 text-slate-900 dark:text-white font-bold text-sm border-b pb-2 border-slate-100 dark:border-slate-800">
-                      <MousePointerClick className="w-4 h-4 text-[#047857]" /> Element Inspector
-                    </div>
-
-                    <p className="text-slate-500 leading-relaxed">
-                      Click any element on the canvas to edit its position, font size, colors, opacity, alignment, or rotation.
-                    </p>
-
-                    <div className="p-3 bg-emerald-50/50 dark:bg-emerald-950/20 rounded-2xl border border-emerald-100 dark:border-emerald-900/40 space-y-1.5">
-                      <div className="font-bold text-[#047857] flex items-center gap-1">
-                        <Sparkles className="w-3.5 h-3.5" /> Quick Tips:
-                      </div>
-                      <ul className="text-[11px] text-slate-600 dark:text-slate-400 space-y-1 list-disc pl-3.5">
-                        <li>Drag elements to reposition freely.</li>
-                        <li>Use corner circles to resize.</li>
-                        <li>Use top handle to rotate.</li>
-                        <li>Switch tabs on left to modify content or background.</li>
-                      </ul>
-                    </div>
-
-                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
-                      <div className="flex items-center justify-between text-slate-500">
-                        <span>Total Canvas Layers:</span>
-                        <Badge variant="outline" className="font-mono text-[10px]">
-                          {designState.elements.length}
-                        </Badge>
-                      </div>
-                      <div className="flex items-center justify-between text-slate-500">
-                        <span>Current Resolution:</span>
-                        <Badge variant="outline" className="font-mono text-[10px]">
-                          {designState.canvas.width} × {designState.canvas.height} px
-                        </Badge>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
+              </div>
+              <p className="text-[11px] text-slate-500 mt-3 font-medium">
+                Click any text or photo on the poster to reposition or customize it.
+              </p>
             </div>
           </div>
         )}

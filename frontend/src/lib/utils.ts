@@ -30,7 +30,11 @@ export function getImageUrl(path: string | null | undefined): string {
   if (!path) return "";
 
   const normalizedPath = normalizeProtocolSlashes(path.trim());
-  if (/^https?:\/\//i.test(normalizedPath) || /^data:image\//i.test(normalizedPath)) {
+  if (
+    /^https?:\/\//i.test(normalizedPath) ||
+    /^data:image\//i.test(normalizedPath) ||
+    normalizedPath.startsWith("/creatives/")
+  ) {
     return normalizedPath;
   }
 

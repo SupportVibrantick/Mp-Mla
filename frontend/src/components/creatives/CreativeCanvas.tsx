@@ -4,6 +4,7 @@ import { getImageUrl } from "@/lib/utils";
 import { useSystemSettings } from "@/contexts/SettingsContext";
 import { useCreativeDesign } from "@/contexts/CreativeDesignContext";
 import { RotateCw, Copy, Trash2, UserCheck, Image as ImageIcon, Plus } from "lucide-react";
+import { ShapeSvgRenderer } from "./ShapeSvgRenderer";
 
 interface CreativeCanvasProps {
   canvasWidth: number;
@@ -103,10 +104,19 @@ export function CreativeCanvas({
 
   const resolveTokenImage = (type: string, url?: string, token?: string): string => {
     if (token === "{{leaderPhoto}}" || url === "{{leaderPhoto}}" || type === "leader_photo") {
-      return branding?.leaderPhotoUrl || settings?.representative_photo || (url && !url.includes("{{") ? url : "");
+      return (
+        branding?.leaderPhotoUrl ||
+        settings?.representative_photo ||
+        (url && !url.includes("{{") ? url : "/creatives/default-leader.jpg")
+      );
     }
     if (token === "{{partyLogo}}" || url === "{{partyLogo}}" || type === "logo") {
-      return branding?.partyLogoUrl || settings?.party_logo_url || settings?.brand_logo_url || (url && !url.includes("{{") ? url : "");
+      return (
+        branding?.partyLogoUrl ||
+        settings?.party_logo_url ||
+        settings?.brand_logo_url ||
+        (url && !url.includes("{{") ? url : "/creatives/default-party-logo.jpg")
+      );
     }
     return url || "";
   };
@@ -309,7 +319,16 @@ export function CreativeCanvas({
 
                 {/* IMAGE / LEADER PHOTO / LOGO ELEMENT */}
                 {(elem.type === "image" || elem.type === "leader_photo" || elem.type === "logo") && (
-                  <div className="w-full h-full relative overflow-hidden pointer-events-none" style={{ borderRadius: `${elem.borderRadius || 0}px` }}>
+                  <div
+                    className={`w-full h-full relative overflow-hidden pointer-events-none ${
+                      elem.type === "logo" ? "bg-white p-1.5 shadow-sm" : ""
+                    }`}
+                    style={{
+                      borderRadius: `${elem.borderRadius || 0}px`,
+                      border: elem.borderWidth ? `${elem.borderWidth}px solid ${elem.borderColor || "#ffffff"}` : undefined,
+                      boxShadow: elem.shadowBlur ? `0 12px ${elem.shadowBlur}px ${elem.shadowColor || "rgba(0,0,0,0.15)"}` : undefined,
+                    }}
+                  >
                     {imageUrl ? (
                       <img
                         src={getImageUrl(imageUrl)}
@@ -340,41 +359,7 @@ export function CreativeCanvas({
                 {/* SHAPE ELEMENT RENDERER REGISTRY */}
                 {elem.type === "shape" && (
                   <div className="w-full h-full relative pointer-events-none">
-                    {elem.shapeType === "circle" ? (
-                      <div
-                        style={{
-                          width: "100%",
-                          height: "100%",
-                          backgroundColor: elem.backgroundColor || "#047857",
-                          borderRadius: "50%",
-                        }}
-                      />
-                    ) : elem.shapeType === "tricolor_strip" ? (
-                      <div className="w-full h-full flex flex-col rounded-md overflow-hidden shadow-xs">
-                        <div className="flex-1 bg-orange-500" />
-                        <div className="flex-1 bg-white" />
-                        <div className="flex-1 bg-emerald-600" />
-                      </div>
-                    ) : elem.shapeType === "divider" ? (
-                      <div
-                        style={{
-                          width: "100%",
-                          height: "2px",
-                          backgroundColor: elem.backgroundColor || "#cbd5e1",
-                          marginTop: "auto",
-                          marginBottom: "auto",
-                        }}
-                      />
-                    ) : (
-                      <div
-                        style={{
-                          width: "100%",
-                          height: "100%",
-                          backgroundColor: elem.backgroundColor || "#047857",
-                          borderRadius: `${elem.borderRadius || 0}px`,
-                        }}
-                      />
-                    )}
+                    <ShapeSvgRenderer elem={elem} />
                   </div>
                 )}
 

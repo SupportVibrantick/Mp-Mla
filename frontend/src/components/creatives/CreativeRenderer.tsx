@@ -3,6 +3,7 @@ import { CanvasElement, CreativeFormat } from "@/types/creative";
 import { getImageUrl } from "@/lib/utils";
 import { useSystemSettings } from "@/contexts/SettingsContext";
 import { UserCheck, Image as ImageIcon } from "lucide-react";
+import { ShapeSvgRenderer } from "./ShapeSvgRenderer";
 
 interface CreativeRendererProps {
   width: number;
@@ -76,11 +77,11 @@ export function CreativeRenderer({
     if (elem.binding && slotValues[elem.binding]) {
       return slotValues[elem.binding];
     }
-    if (elem.dynamicToken === "{{leaderPhoto}}" || elem.url === "{{leaderPhoto}}") {
-      return branding?.leaderPhotoUrl || settings?.representative_photo || "";
+    if (elem.dynamicToken === "{{leaderPhoto}}" || elem.url === "{{leaderPhoto}}" || elem.type === "leader_photo") {
+      return branding?.leaderPhotoUrl || settings?.representative_photo || "/creatives/default-leader.jpg";
     }
-    if (elem.dynamicToken === "{{partyLogo}}" || elem.url === "{{partyLogo}}") {
-      return branding?.partyLogoUrl || settings?.party_logo_url || settings?.brand_logo_url || "";
+    if (elem.dynamicToken === "{{partyLogo}}" || elem.url === "{{partyLogo}}" || elem.type === "logo") {
+      return branding?.partyLogoUrl || settings?.party_logo_url || settings?.brand_logo_url || "/creatives/default-party-logo.jpg";
     }
     return elem.url || "";
   };
@@ -173,7 +174,16 @@ export function CreativeRenderer({
 
               {/* IMAGE / LEADER PHOTO / LOGO ELEMENT RENDERER */}
               {(elem.type === "image" || elem.type === "leader_photo" || elem.type === "logo") && (
-                <div className="w-full h-full relative overflow-hidden pointer-events-none" style={{ borderRadius: `${elem.borderRadius || 0}px` }}>
+                <div
+                  className={`w-full h-full relative overflow-hidden pointer-events-none ${
+                    elem.type === "logo" ? "bg-white p-1.5 shadow-sm" : ""
+                  }`}
+                  style={{
+                    borderRadius: `${elem.borderRadius || 0}px`,
+                    border: elem.borderWidth ? `${elem.borderWidth}px solid ${elem.borderColor || "#ffffff"}` : undefined,
+                    boxShadow: elem.shadowBlur ? `0 12px ${elem.shadowBlur}px ${elem.shadowColor || "rgba(0,0,0,0.15)"}` : undefined,
+                  }}
+                >
                   {imageVal ? (
                     <img
                       src={getImageUrl(imageVal)}
@@ -204,41 +214,7 @@ export function CreativeRenderer({
               {/* SHAPE ELEMENT RENDERER */}
               {elem.type === "shape" && (
                 <div className="w-full h-full relative pointer-events-none">
-                  {elem.shapeType === "circle" ? (
-                    <div
-                      style={{
-                        width: "100%",
-                        height: "100%",
-                        backgroundColor: elem.backgroundColor || "#047857",
-                        borderRadius: "50%",
-                      }}
-                    />
-                  ) : elem.shapeType === "tricolor_strip" ? (
-                    <div className="w-full h-full flex flex-col rounded-md overflow-hidden shadow-xs">
-                      <div className="flex-1 bg-orange-500" />
-                      <div className="flex-1 bg-white" />
-                      <div className="flex-1 bg-emerald-600" />
-                    </div>
-                  ) : elem.shapeType === "divider" ? (
-                    <div
-                      style={{
-                        width: "100%",
-                        height: "2px",
-                        backgroundColor: elem.backgroundColor || "#cbd5e1",
-                        marginTop: "auto",
-                        marginBottom: "auto",
-                      }}
-                    />
-                  ) : (
-                    <div
-                      style={{
-                        width: "100%",
-                        height: "100%",
-                        backgroundColor: elem.backgroundColor || "#047857",
-                        borderRadius: `${elem.borderRadius || 0}px`,
-                      }}
-                    />
-                  )}
+                  <ShapeSvgRenderer elem={elem} />
                 </div>
               )}
 

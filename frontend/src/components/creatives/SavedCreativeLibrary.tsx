@@ -225,18 +225,6 @@ export function SavedCreativeLibrary({
                       </Button>
                     )}
 
-                    {onShareCreative && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => onShareCreative(item.id)}
-                        className="rounded-xl h-8 text-xs px-2.5 font-bold border-slate-200 text-slate-700"
-                        title="Share link"
-                      >
-                        <Share2 className="w-3.5 h-3.5" />
-                      </Button>
-                    )}
-
                     <Button
                       size="icon"
                       variant="ghost"

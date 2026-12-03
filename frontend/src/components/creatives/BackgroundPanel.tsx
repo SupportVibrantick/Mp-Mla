@@ -1,69 +1,86 @@
 import { Label } from "@/components/ui/label";
-import { Palette } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { CREATIVE_THEMES, CreativeThemePreset } from "@/data/creativeThemes";
+import { Palette, Check, Droplets } from "lucide-react";
 
 interface BackgroundPanelProps {
   canvasBackground: string;
   setCanvasBackground: (bg: string) => void;
+  activeThemePrimary?: string;
+  onApplyTheme?: (theme: CreativeThemePreset) => void;
 }
 
-export const BACKGROUND_CATEGORIES = [
-  {
-    title: "Official & Patriotic",
-    presets: [
-      { id: "tricolor-glow", name: "Saffron Tricolor Glow", value: "linear-gradient(135deg, #fffdfa 0%, #fef3c7 40%, #fde68a 100%)" },
-      { id: "emerald-govt", name: "Government Emerald", value: "linear-gradient(135deg, #f0fdf4 0%, #dcfce7 50%, #a7f3d0 100%)" },
-      { id: "saffron-festive", name: "Deep Saffron Warmth", value: "linear-gradient(135deg, #fff7ed 0%, #ffedd5 50%, #fed7aa 100%)" },
-    ],
-  },
-  {
-    title: "Professional & Corporate",
-    presets: [
-      { id: "royal-blue", name: "Royal Blue Gradient", value: "linear-gradient(135deg, #eff6ff 0%, #dbeafe 50%, #bfdbfe 100%)" },
-      { id: "slate-minimal", name: "Clean Studio Slate", value: "linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)" },
-      { id: "teal-growth", name: "Teal Growth Gradient", value: "linear-gradient(135deg, #f0fdfa 0%, #ccfbf1 50%, #99f6e4 100%)" },
-    ],
-  },
-  {
-    title: "Festive & Night Premium",
-    presets: [
-      { id: "festive-gold", name: "Golden Festive Light", value: "linear-gradient(135deg, #fffdf5 0%, #fef9c3 50%, #fef08a 100%)" },
-      { id: "dark-royal", name: "Royal Midnight Dark", value: "linear-gradient(180deg, #1e1b4b 0%, #311042 50%, #4c0519 100%)" },
-      { id: "amber-glow", name: "Sunset Amber Glow", value: "linear-gradient(135deg, #fef3c7 0%, #fde68a 100%)" },
-    ],
-  },
-];
+const CORE_THEMES = CREATIVE_THEMES.slice(0, 4); // Official Emerald, Saffron Tricolor, Royal Midnight Gold, Sovereign Navy
 
 export function BackgroundPanel({
   canvasBackground,
   setCanvasBackground,
+  activeThemePrimary,
+  onApplyTheme,
 }: BackgroundPanelProps) {
   return (
-    <div className="p-3 bg-slate-50 dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3 text-xs">
-      <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5 text-xs border-b pb-2 border-slate-200 dark:border-slate-800">
-        <Palette className="w-4 h-4 text-indigo-600" /> Curated Background Asset Presets
-      </div>
-
-      {BACKGROUND_CATEGORIES.map((cat) => (
-        <div key={cat.title} className="space-y-1.5">
-          <Label className="text-[10px] font-bold text-slate-400 uppercase tracking-wide">{cat.title}</Label>
+    <div className="p-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4 text-xs shadow-sm">
+      {onApplyTheme && (
+        <div className="space-y-2">
+          <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5 text-xs">
+            <Palette className="w-4 h-4 text-[#047857]" /> Poster Theme
+          </div>
           <div className="grid grid-cols-2 gap-2">
-            {cat.presets.map((bg) => (
-              <button
-                key={bg.id}
-                onClick={() => setCanvasBackground(bg.value)}
-                style={{ background: bg.value }}
-                className={`p-2.5 rounded-xl text-[10px] font-bold text-slate-800 border text-center transition-all shadow-sm ${
-                  canvasBackground === bg.value
-                    ? "ring-2 ring-indigo-600 border-transparent shadow-md scale-[1.02]"
-                    : "border-slate-200 hover:border-slate-300"
-                }`}
-              >
-                {bg.name}
-              </button>
-            ))}
+            {CORE_THEMES.map((theme) => {
+              const isActive =
+                canvasBackground === theme.background &&
+                (!activeThemePrimary || activeThemePrimary.toLowerCase() === theme.primary.toLowerCase());
+              return (
+                <button
+                  key={theme.id}
+                  onClick={() => onApplyTheme(theme)}
+                  className={`flex items-center gap-2 p-2 rounded-xl border text-left transition-all ${
+                    isActive
+                      ? "border-[#047857] bg-emerald-50/50 dark:bg-emerald-950/30 ring-1 ring-[#047857]"
+                      : "border-slate-200 dark:border-slate-700 hover:border-slate-300"
+                  }`}
+                >
+                  <span
+                    style={{ background: theme.background }}
+                    className="w-7 h-7 rounded-lg shrink-0 border border-black/10 flex items-center justify-center"
+                  >
+                    <span
+                      className="w-2.5 h-2.5 rounded-full border border-white/70"
+                      style={{ backgroundColor: theme.primary }}
+                    />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[11px] font-bold truncate text-slate-900 dark:text-white">
+                      {theme.name}
+                    </div>
+                  </div>
+                  {isActive && <Check className="w-3.5 h-3.5 text-[#047857] shrink-0" />}
+                </button>
+              );
+            })}
           </div>
         </div>
-      ))}
+      )}
+
+      <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+        <Label className="text-[10px] font-bold text-slate-400 uppercase tracking-wide flex items-center gap-1">
+          <Droplets className="w-3 h-3" /> Custom Background Color
+        </Label>
+        <div className="flex items-center gap-2">
+          <input
+            type="color"
+            value={canvasBackground.startsWith("#") ? canvasBackground : "#ffffff"}
+            onChange={(e) => setCanvasBackground(e.target.value)}
+            className="w-8 h-8 rounded-lg border border-slate-200 cursor-pointer p-0.5 bg-white"
+          />
+          <Input
+            value={canvasBackground}
+            onChange={(e) => setCanvasBackground(e.target.value)}
+            placeholder="#ffffff or CSS gradient"
+            className="h-8 text-[11px] font-mono rounded-xl"
+          />
+        </div>
+      </div>
     </div>
   );
 }
