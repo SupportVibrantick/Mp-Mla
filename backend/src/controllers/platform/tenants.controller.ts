@@ -314,7 +314,30 @@ export const listTenants = async (
             },
           },
           _count: {
-            select: { users: true },
+            select: { users: true, websites: true },
+          },
+          websites: {
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+              status: true,
+              visitCount: true,
+              publishedAt: true,
+              domains: {
+                select: {
+                  id: true,
+                  domain: true,
+                  type: true,
+                  isPrimary: true,
+                  isVerified: true,
+                  isActive: true,
+                  sslStatus: true,
+                },
+                orderBy: { isPrimary: "desc" },
+              },
+            },
+            orderBy: { createdAt: "desc" },
           },
           users: {
             select: {
@@ -440,7 +463,30 @@ export const getTenantById = async (
           },
         },
         _count: {
-          select: { users: true, grievances: true },
+          select: { users: true, grievances: true, websites: true },
+        },
+        websites: {
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            status: true,
+            visitCount: true,
+            publishedAt: true,
+            domains: {
+              select: {
+                id: true,
+                domain: true,
+                type: true,
+                isPrimary: true,
+                isVerified: true,
+                isActive: true,
+                sslStatus: true,
+              },
+              orderBy: { isPrimary: "desc" },
+            },
+          },
+          orderBy: { createdAt: "desc" },
         },
       },
     });

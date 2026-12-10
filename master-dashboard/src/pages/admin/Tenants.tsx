@@ -75,6 +75,8 @@ import {
   Trash2,
   Upload,
   Clock,
+  Globe,
+  ExternalLink,
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { MainLayout } from "@/components/layout/MainLayout";
@@ -522,6 +524,7 @@ export default function TenantsPage() {
       plan: tenant.subscription?.plan?.name || "No Plan",
       status: tenant.status,
       users: tenant._count?.users || 0,
+      websites: tenant._count?.websites ?? tenant.websites?.length ?? 0,
       mrr: getTenantMrr(tenant),
       lastLogin: tenant.lastLoginAt
         ? `${new Date(tenant.lastLoginAt).toLocaleDateString("en-IN")} ${new Date(tenant.lastLoginAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}${tenant.lastLoginUser?.name ? ` (${tenant.lastLoginUser.name})` : ""}`
@@ -529,7 +532,7 @@ export default function TenantsPage() {
       createdAt: new Date(tenant.createdAt).toLocaleDateString("en-IN"),
     }));
 
-    const header = ["Tenant", "Constituency", "Plan", "Status", "Users", "MRR", "Last Login", "Created"];
+    const header = ["Tenant", "Constituency", "Plan", "Status", "Users", "Websites", "MRR", "Last Login", "Created"];
     const csv = [
       header.join(","),
       ...rows.map((row: any) =>
@@ -539,6 +542,7 @@ export default function TenantsPage() {
           row.plan,
           row.status,
           row.users,
+          row.websites,
           row.mrr,
           row.lastLogin,
           row.createdAt,
@@ -669,6 +673,7 @@ export default function TenantsPage() {
                   <th className="px-4 py-3.5 font-semibold text-muted-foreground">Plan</th>
                   <th className="px-4 py-3.5 font-semibold text-muted-foreground">Status</th>
                   <th className="px-4 py-3.5 font-semibold text-muted-foreground">Users</th>
+                  <th className="px-4 py-3.5 font-semibold text-muted-foreground">Websites</th>
                   <th className="px-4 py-3.5 font-semibold text-muted-foreground">MRR</th>
                   <th className="px-4 py-3.5 font-semibold text-muted-foreground">Last Login</th>
                   <th className="px-4 py-3.5 font-semibold text-muted-foreground">Created</th>
@@ -688,6 +693,7 @@ export default function TenantsPage() {
                       <td className="px-4 py-4"><Skeleton className="h-5 w-20 rounded-full" /></td>
                       <td className="px-4 py-4"><Skeleton className="h-5 w-16 rounded-full" /></td>
                       <td className="px-4 py-4"><Skeleton className="h-4 w-14" /></td>
+                      <td className="px-4 py-4"><Skeleton className="h-4 w-14" /></td>
                       <td className="px-4 py-4"><Skeleton className="h-4 w-20" /></td>
                       <td className="px-4 py-4"><Skeleton className="h-4 w-24" /></td>
                       <td className="px-4 py-4"><Skeleton className="h-4 w-24" /></td>
@@ -696,7 +702,7 @@ export default function TenantsPage() {
                   ))
                 ) : tenants.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="px-4 py-16 text-center text-muted-foreground">
+                    <td colSpan={9} className="px-4 py-16 text-center text-muted-foreground">
                       No tenants found matching your query.
                     </td>
                   </tr>
@@ -749,6 +755,12 @@ export default function TenantsPage() {
                           </span>
                         </td>
                         <td className="px-4 py-4 font-medium">{t._count?.users || 0}</td>
+                        <td className="px-4 py-4">
+                          <div className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                            <Globe className="h-3.5 w-3.5 text-primary" />
+                            <span>{t._count?.websites ?? t.websites?.length ?? 0}</span>
+                          </div>
+                        </td>
                         <td className="px-4 py-4 font-semibold">{formatCurrency(getTenantMrr(t))}</td>
                         <td className="px-4 py-4">
                           {t.lastLoginAt ? (
@@ -866,76 +878,155 @@ export default function TenantsPage() {
         </Card>
 
         <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
-          <DialogContent className="sm:max-w-[860px] rounded-[28px] p-0 overflow-hidden">
-            <div className="p-10">
+          <DialogContent className="sm:max-w-[880px] max-h-[90vh] overflow-y-auto rounded-[28px] p-0">
+            <div className="p-8 sm:p-10">
               <DialogHeader className="space-y-0 text-left">
                 <div className="flex items-start gap-5">
                   <div className="flex h-15 w-15 items-center justify-center rounded-2xl bg-primary text-2xl font-bold text-primary-foreground">
                     {selectedTenant?.name?.charAt(0)?.toUpperCase() || "T"}
                   </div>
                   <div className="space-y-2">
-                    <DialogTitle className="text-4xl font-semibold tracking-tight">
+                    <DialogTitle className="text-3xl sm:text-4xl font-semibold tracking-tight">
                       {selectedTenant?.name}
                     </DialogTitle>
-                    <DialogDescription className="text-xl text-muted-foreground">
-                      {selectedTenant?.website
-                        ? (() => {
-                            try {
-                              return new URL(selectedTenant.website).hostname;
-                            } catch {
-                              return selectedTenant.website;
-                            }
-                          })()
-                        : `${getTenantSlug(selectedTenant)}.controlhub.io`}
+                    <DialogDescription className="text-base sm:text-lg text-muted-foreground">
+                      {(() => {
+                        const primaryDomain = selectedTenant?.websites
+                          ?.flatMap((w: any) => w.domains || [])
+                          ?.find((d: any) => d.isActive || d.isPrimary)?.domain;
+                        if (primaryDomain) return primaryDomain;
+                        if (selectedTenant?.website) {
+                          try {
+                            return new URL(selectedTenant.website).hostname;
+                          } catch {
+                            return selectedTenant.website;
+                          }
+                        }
+                        return `${getTenantSlug(selectedTenant)} • ${selectedTenant?.constituencyName || ""}`;
+                      })()}
                     </DialogDescription>
                   </div>
                 </div>
               </DialogHeader>
 
               {selectedTenant && (
-                <div className="mt-10 grid gap-6 sm:grid-cols-2">
-                  {[
-                    { label: "Plan", value: selectedTenant.subscription?.plan?.name || "No Plan" },
-                    { label: "Status", value: STATUS_CONFIG[selectedTenant.status]?.label || selectedTenant.status },
-                    { label: "Users", value: String(selectedTenant._count?.users || 0) },
-                    {
-                      label: "Storage Used",
-                      value: `${(selectedTenant.storageUsedMB ?? 0).toFixed(1)} MB ${
-                        selectedTenant.subscription?.plan?.storageLimitMB > 0
-                          ? `/ ${
-                              selectedTenant.subscription.plan.storageLimitMB >= 1024
-                                ? `${(selectedTenant.subscription.plan.storageLimitMB / 1024).toFixed(0)} GB`
-                                : `${selectedTenant.subscription.plan.storageLimitMB} MB`
-                            }`
-                          : "(Unlimited)"
-                      }`,
-                    },
-                    { label: "MRR", value: formatCurrency(getTenantMrr(selectedTenant)) },
-                    {
-                      label: "Last Login",
-                      value: selectedTenant.lastLoginAt
-                        ? `${new Date(selectedTenant.lastLoginAt).toLocaleString("en-IN")}${selectedTenant.lastLoginUser?.name ? ` (${selectedTenant.lastLoginUser.name})` : ""}`
-                        : "Never logged in",
-                    },
-                    { label: "Created", value: new Date(selectedTenant.createdAt).toLocaleDateString("en-CA") },
-                    { label: "Slug", value: getTenantSlug(selectedTenant) },
-                    { label: "Tenant ID", value: selectedTenant.id },
-                    { label: "Constituency", value: `${selectedTenant.constituencyName} (${selectedTenant.constituencyType || "ASSEMBLY"})` },
-                    { label: "Constituency Code", value: selectedTenant.constituencyCode || "N/A" },
-                  ].map((item) => (
-                    <div
-                      key={item.label}
-                      className="rounded-2xl border border-border/80 bg-background px-5 py-5 shadow-sm"
-                    >
-                      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                        {item.label}
-                      </p>
-                      <p className="mt-3 text-2xl font-semibold text-foreground">
-                        {item.value}
-                      </p>
+                <>
+                  <div className="mt-8 grid gap-4 sm:grid-cols-2">
+                    {[
+                      { label: "Plan", value: selectedTenant.subscription?.plan?.name || "No Plan" },
+                      { label: "Status", value: STATUS_CONFIG[selectedTenant.status]?.label || selectedTenant.status },
+                      { label: "Users", value: String(selectedTenant._count?.users || 0) },
+                      {
+                        label: "Websites Created",
+                        value: String(selectedTenant._count?.websites ?? selectedTenant.websites?.length ?? 0),
+                      },
+                      {
+                        label: "Storage Used",
+                        value: `${(selectedTenant.storageUsedMB ?? 0).toFixed(1)} MB ${
+                          selectedTenant.subscription?.plan?.storageLimitMB > 0
+                            ? `/ ${
+                                selectedTenant.subscription.plan.storageLimitMB >= 1024
+                                  ? `${(selectedTenant.subscription.plan.storageLimitMB / 1024).toFixed(0)} GB`
+                                  : `${selectedTenant.subscription.plan.storageLimitMB} MB`
+                              }`
+                            : "(Unlimited)"
+                        }`,
+                      },
+                      { label: "MRR", value: formatCurrency(getTenantMrr(selectedTenant)) },
+                      {
+                        label: "Last Login",
+                        value: selectedTenant.lastLoginAt
+                          ? `${new Date(selectedTenant.lastLoginAt).toLocaleString("en-IN")}${selectedTenant.lastLoginUser?.name ? ` (${selectedTenant.lastLoginUser.name})` : ""}`
+                          : "Never logged in",
+                      },
+                      { label: "Created", value: new Date(selectedTenant.createdAt).toLocaleDateString("en-CA") },
+                      { label: "Slug", value: getTenantSlug(selectedTenant) },
+                      { label: "Tenant ID", value: selectedTenant.id },
+                      { label: "Constituency", value: `${selectedTenant.constituencyName} (${selectedTenant.constituencyType || "ASSEMBLY"})` },
+                      { label: "Constituency Code", value: selectedTenant.constituencyCode || "N/A" },
+                    ].map((item) => (
+                      <div
+                        key={item.label}
+                        className="rounded-2xl border border-border/80 bg-background px-5 py-4 shadow-sm"
+                      >
+                        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                          {item.label}
+                        </p>
+                        <p className="mt-2 text-lg sm:text-xl font-semibold text-foreground break-words">
+                          {item.value}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Websites Created by Tenant */}
+                  <div className="mt-6 rounded-2xl border border-border/80 bg-muted/20 p-5">
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="flex items-center gap-2">
+                        <Globe className="h-4 w-4 text-primary" />
+                        <h4 className="text-sm font-semibold uppercase tracking-[0.14em] text-foreground">
+                          Websites Created ({selectedTenant._count?.websites ?? selectedTenant.websites?.length ?? 0})
+                        </h4>
+                      </div>
                     </div>
-                  ))}
-                </div>
+
+                    {!selectedTenant.websites || selectedTenant.websites.length === 0 ? (
+                      <p className="text-sm text-muted-foreground py-2">
+                        No websites created by this tenant yet.
+                      </p>
+                    ) : (
+                      <div className="space-y-3">
+                        {selectedTenant.websites.map((site: any) => {
+                          const liveDomain = site.domains?.find((d: any) => d.isActive) || site.domains?.[0];
+                          return (
+                            <div
+                              key={site.id}
+                              className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-border/70 bg-background px-4 py-3"
+                            >
+                              <div className="space-y-1 min-w-0">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="font-semibold text-foreground text-sm truncate">
+                                    {site.name}
+                                  </span>
+                                  <Badge
+                                    variant="outline"
+                                    className={
+                                      site.status === "PUBLISHED"
+                                        ? "border-emerald-200 bg-emerald-50 text-emerald-700 text-[10px] py-0 px-2"
+                                        : "border-slate-200 bg-slate-50 text-slate-600 text-[10px] py-0 px-2"
+                                    }
+                                  >
+                                    {site.status || "DRAFT"}
+                                  </Badge>
+                                </div>
+                                <div className="flex items-center gap-3 flex-wrap text-xs text-muted-foreground">
+                                  <span>Slug: <code className="text-foreground">/site/{site.slug}</code></span>
+                                  {liveDomain && (
+                                    <a
+                                      href={`https://${liveDomain.domain}`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 text-emerald-600 font-medium hover:underline"
+                                    >
+                                      <span>{liveDomain.domain}</span>
+                                      <ExternalLink className="h-3 w-3" />
+                                    </a>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-3 shrink-0 text-xs text-muted-foreground">
+                                <span className="inline-flex items-center gap-1 font-semibold text-foreground bg-muted px-2.5 py-1 rounded-full">
+                                  <Eye className="h-3.5 w-3.5 text-primary" />
+                                  {Number(site.visitCount || 0).toLocaleString()} visits
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </>
               )}
 
               <DialogFooter className="mt-6 pt-8">
