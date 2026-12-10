@@ -1554,7 +1554,7 @@ export default function VoterPortalPage() {
                 </Tabs>
 
                 {/* EPIC Search Trigger */}
-                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-center">
+                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-center space-y-1.5">
                   <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-medium">
                     Don't know your Application Number?{" "}
                     <button
@@ -1568,6 +1568,25 @@ export default function VoterPortalPage() {
                     >
                       Search by EPIC (Voter ID)
                     </button>
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    New to the portal?{" "}
+                    <a
+                      href="/docs/Voter-Portal-User-Manual.pdf"
+                      download="Voter-Portal-User-Manual.pdf"
+                      className="font-bold text-emerald-700 dark:text-emerald-400 hover:underline ml-1"
+                    >
+                      Download Voter User Manual (PDF)
+                    </a>
+                    {" · "}
+                    <a
+                      href="/docs/voter-manual.html"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-[#13538A] dark:text-[#38bdf8] hover:underline"
+                    >
+                      View Guide
+                    </a>
                   </p>
                 </div>
 

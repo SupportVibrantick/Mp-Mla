@@ -148,6 +148,16 @@ router.get("/resolve-domain", async (req: Request, res: Response): Promise<void>
       return;
     }
 
+    // Track website visit
+    try {
+      await prisma.website.update({
+        where: { id: website.id },
+        data: { visitCount: { increment: 1 } },
+      });
+    } catch (visitErr: any) {
+      console.warn("Website visit increment failed:", visitErr?.message);
+    }
+
     res.json({
       success: true,
       data: {
@@ -399,6 +409,18 @@ router.get("/resolve", async (req: Request, res: Response) => {
 
     if (!website) {
       return res.status(404).json({ success: false, message: "No website found matching this host or slug" });
+    }
+
+    // Track public website visit (skip builder/admin previews)
+    if (req.query.preview !== "true") {
+      try {
+        await prisma.website.update({
+          where: { id: website.id },
+          data: { visitCount: { increment: 1 } },
+        });
+      } catch (visitErr: any) {
+        console.warn("Website visit increment failed:", visitErr?.message);
+      }
     }
 
     // Fetch dynamic live tenant widgets data

@@ -3917,6 +3917,7 @@ model Website {
   globalStyles     Json?
   publishedAt      DateTime?
   publishedVersion Int                 @default(0)
+  visitCount       Int                 @default(0)
 
   createdAt        DateTime            @default(now())
   updatedAt        DateTime            @updatedAt

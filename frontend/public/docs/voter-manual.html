@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Voter Portal & Registration — Step-by-Step User Manual</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    @page {
+      size: A4;
+      margin: 14mm 12mm;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      line-height: 1.55;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
+    }
+
+    .toolbar-title {
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .toolbar-badge {
+      background: #2563eb;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .toolbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      border: none;
+      transition: opacity 0.15s ease;
+    }
+
+    .btn:hover {
+      opacity: 0.92;
+    }
+
+    .btn-primary {
+      background: #2563eb;
+      color: #ffffff;
+    }
+
+    .btn-emerald {
+      background: #059669;
+      color: #ffffff;
+    }
+
+    .btn-ghost {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+    }
+
+    .page-container {
+      max-width: 960px;
+      margin: 24px auto 48px;
+      background: #ffffff;
+      border-radius: 16px;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 12px 32px -8px rgba(15, 23, 42, 0.08);
+      padding: 32px 36px;
+    }
+
+    .hero-banner {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+      color: #ffffff;
+      border-radius: 14px;
+      padding: 26px 28px;
+      margin-bottom: 24px;
+    }
+
+    .hero-kicker {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      background: rgba(255, 255, 255, 0.16);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    .hero-banner h1 {
+      font-size: 24px;
+      font-weight: 800;
+      line-height: 1.25;
+      margin-bottom: 8px;
+    }
+
+    .hero-banner p {
+      font-size: 13px;
+      color: #cbd5e1;
+      max-width: 760px;
+    }
+
+    .section-heading {
+      font-size: 16px;
+      font-weight: 800;
+      color: #0f172a;
+      margin: 22px 0 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.9em;
+      background: #f1f5f9;
+      color: #1d4ed8;
+      padding: 2px 6px;
+      border-radius: 5px;
+      border: 1px solid #e2e8f0;
+    }
+
+    /* End-to-End Flow Chain */
+    .voter-flow-chain {
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 14px;
+      margin: 12px 0 22px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      break-inside: avoid;
+    }
+
+    .flow-node {
+      flex: 1 1 0;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 10px 8px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .flow-node-num {
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      background: #2563eb;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 5px;
+    }
+
+    .flow-node-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: #0f172a;
+      line-height: 1.25;
+    }
+
+    .flow-node-sub {
+      font-size: 10px;
+      color: #475569;
+      margin-top: 3px;
+      line-height: 1.25;
+    }
+
+    .flow-arrow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #2563eb;
+      font-size: 16px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    /* Screenshot Card */
+    .screenshot-card {
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      overflow: hidden;
+      margin: 18px 0 22px;
+      background: #f8fafc;
+      break-inside: avoid;
+    }
+
+    .screenshot-header {
+      background: #e2e8f0;
+      padding: 8px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #1e293b;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .screenshot-card img {
+      width: 100%;
+      display: block;
+      max-height: 360px;
+      object-fit: cover;
+      object-position: top;
+      border-bottom: 1px solid #cbd5e1;
+    }
+
+    .screenshot-caption {
+      padding: 8px 14px;
+      font-size: 11px;
+      color: #475569;
+    }
+
+    /* Down Arrow Connector */
+    .down-flow-arrow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin: 12px 0;
+      color: #1d4ed8;
+      font-size: 12px;
+      font-weight: 700;
+      break-inside: avoid;
+    }
+
+    .arrow-circle {
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      background: #dbeafe;
+      border: 1px solid #93c5fd;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    /* Annotated Step Cards */
+    .annotated-screen {
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #f8fafc;
+      margin: 14px 0;
+      break-inside: avoid;
+    }
+
+    .annotated-screen-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 14px;
+      background: #e2e8f0;
+      border-bottom: 1px solid #cbd5e1;
+      gap: 10px;
+    }
+
+    .annotated-screen-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .annotated-step-pill {
+      background: #2563eb;
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+
+    .annotated-body {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 14px;
+      padding: 14px;
+      align-items: start;
+    }
+
+    .ui-mockup {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 14px;
+    }
+
+    .ui-mockup-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .ui-mockup-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    .ui-mockup-badge.verified {
+      background: #d1fae5;
+      color: #065f46;
+    }
+
+    .ui-mockup-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+      background: #e2e8f0;
+      padding: 4px;
+      border-radius: 8px;
+      margin-bottom: 10px;
+      position: relative;
+    }
+
+    .ui-mockup-tab {
+      text-align: center;
+      padding: 5px 6px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 700;
+      color: #475569;
+    }
+
+    .ui-mockup-tab.active {
+      background: #ffffff;
+      color: #1d4ed8;
+    }
+
+    .ui-mockup-field {
+      position: relative;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 9px;
+      background: #f8fafc;
+      font-size: 11px;
+    }
+
+    .ui-mockup-field.highlight {
+      border-color: #ef4444;
+      background: #fff5f5;
+    }
+
+    .ui-mockup-label {
+      display: block;
+      font-size: 9px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #64748b;
+      margin-bottom: 2px;
+    }
+
+    .ui-mockup-btn {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #2563eb;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .ui-mockup-btn.success {
+      background: #059669;
+    }
+
+    .pointer-badge {
+      position: absolute;
+      top: -8px;
+      right: -8px;
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      background: #ef4444;
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #ffffff;
+    }
+
+    .callout-legend {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .callout-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 8px 10px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: #334155;
+    }
+
+    .inline-pointer {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: #ef4444;
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 800;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .ui-sidebar-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+
+    .ui-nav-pill {
+      position: relative;
+      padding: 7px 9px;
+      border-radius: 7px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+
+    .ui-nav-pill.active {
+      background: #eff6ff;
+      border-color: #2563eb;
+      color: #1d4ed8;
+    }
+
+    /* FAQ Table */
+    .faq-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+      font-size: 12px;
+      break-inside: avoid;
+    }
+
+    .faq-table th,
+    .faq-table td {
+      border: 1px solid #cbd5e1;
+      padding: 9px 12px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .faq-table th {
+      background: #f1f5f9;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    .footer-note {
+      margin-top: 22px;
+      padding-top: 12px;
+      border-top: 1px solid #e2e8f0;
+      font-size: 11px;
+      color: #64748b;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    @media (max-width: 760px) {
+      .page-container {
+        padding: 18px 14px;
+        margin: 10px;
+      }
+      .voter-flow-chain {
+        flex-direction: column;
+      }
+      .flow-arrow {
+        transform: rotate(90deg);
+      }
+      .annotated-body {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media print {
+      body {
+        background: #ffffff;
+      }
+      .toolbar {
+        display: none !important;
+      }
+      .page-container {
+        max-width: 100%;
+        margin: 0;
+        padding: 0;
+        border: none;
+        box-shadow: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <div class="toolbar-title">
+      <span class="toolbar-badge">Citizen Guide</span>
+      <span>Voter Portal &amp; Registration User Manual</span>
+    </div>
+    <div class="toolbar-actions">
+      <a href="Voter-Portal-User-Manual.pdf" download="Voter-Portal-User-Manual.pdf" class="btn btn-emerald">
+        Download PDF
+      </a>
+      <button type="button" onclick="window.print()" class="btn btn-primary">
+        Print / Save PDF
+      </button>
+      <a href="/voter-portal" class="btn btn-ghost">
+        Open Voter Portal
+      </a>
+    </div>
+  </div>
+
+  <main class="page-container">
+    <header class="hero-banner">
+      <div class="hero-kicker">Constituency Management Platform &bull; Citizen &amp; Voter Guide</div>
+      <h1>Voter Portal &amp; Registration — Step-by-Step User Manual</h1>
+      <p>
+        Complete illustrated guide for voters: how to find your Application Number using your EPIC (Voter ID) card, sign in for the first time, change your default password, verify your Aadhaar identity, update your profile, and access family records, grievances, welfare schemes, and 24&times;7 helplines.
+      </p>
+    </header>
+
+    <h2 class="section-heading">End-to-End Voter Registration &amp; Login Flow</h2>
+    <div class="voter-flow-chain">
+      <div class="flow-node">
+        <span class="flow-node-num">1</span>
+        <div class="flow-node-title">Find App Number</div>
+        <div class="flow-node-sub">Search with 10-char EPIC ID</div>
+      </div>
+      <div class="flow-arrow">&#10132;</div>
+      <div class="flow-node">
+        <span class="flow-node-num">2</span>
+        <div class="flow-node-title">First Login</div>
+        <div class="flow-node-sub">App No. + Default Password</div>
+      </div>
+      <div class="flow-arrow">&#10132;</div>
+      <div class="flow-node">
+        <span class="flow-node-num">3</span>
+        <div class="flow-node-title">Change Password</div>
+        <div class="flow-node-sub">Mandatory 1st-login security</div>
+      </div>
+      <div class="flow-arrow">&#10132;</div>
+      <div class="flow-node">
+        <span class="flow-node-num">4</span>
+        <div class="flow-node-title">Verify Aadhaar</div>
+        <div class="flow-node-sub">12-digit ID + Document upload</div>
+      </div>
+      <div class="flow-arrow">&#10132;</div>
+      <div class="flow-node">
+        <span class="flow-node-num">5</span>
+        <div class="flow-node-title">Use Platform</div>
+        <div class="flow-node-sub">Profile, Schemes &amp; Grievances</div>
+      </div>
+    </div>
+
+    <div class="screenshot-card">
+      <div class="screenshot-header">
+        <span>Figure 1: Live Voter Portal &amp; Electoral Verification Interface</span>
+        <code>/voter-portal</code>
+      </div>
+      <img src="assets/images/voterportal.png" alt="Live Voter Portal Screen">
+      <div class="screenshot-caption">
+        Captured portal screen showing EPIC ID search, verification status badges, and constituent access.
+      </div>
+    </div>
+
+    <!-- STEP 1 -->
+    <section class="annotated-screen">
+      <div class="annotated-screen-header">
+        <div class="annotated-screen-title">
+          <span class="annotated-step-pill">Step 1</span>
+          <span>Find Your Application Number Using Your EPIC (Voter ID)</span>
+        </div>
+        <code>/voter-portal</code>
+      </div>
+      <div class="annotated-body">
+        <div class="ui-mockup">
+          <div class="ui-mockup-topbar">
+            <span>Find Application Number</span>
+            <span class="ui-mockup-badge">No Password Needed</span>
+          </div>
+          <div class="ui-mockup-field highlight">
+            <span class="pointer-badge">1</span>
+            <span class="ui-mockup-label">EPIC / Voter ID Number</span>
+            <div><code>ABC1234567</code> (10-character ID)</div>
+          </div>
+          <div class="ui-mockup-btn" style="margin-bottom: 10px;">
+            <span class="pointer-badge">2</span>
+            Search Electoral Roll
+          </div>
+          <div class="ui-mockup-field" style="border-color: #059669; background: #ecfdf5;">
+            <span class="pointer-badge">3</span>
+            <span class="ui-mockup-label">Record Found</span>
+            <div><strong>Application No:</strong> <code>APP-2026-004821</code></div>
+            <div style="font-size: 10px; margin-top: 2px;">Name: Rajesh Sharma &bull; Ward 12 &bull; Booth #42</div>
+          </div>
+        </div>
+        <div class="callout-legend">
+          <div class="callout-item">
+            <span class="inline-pointer">1</span>
+            <div><strong>Open EPIC Search:</strong> On the Voter Portal login screen, click <em>"Search by EPIC (Voter ID)"</em> and enter your 10-character EPIC card number.</div>
+          </div>
+          <div class="callout-item">
+            <span class="inline-pointer">2</span>
+            <div><strong>Search Record:</strong> Click <strong>Search Electoral Roll</strong> to look up your constituency voter record.</div>
+          </div>
+          <div class="callout-item">
+            <span class="inline-pointer">3</span>
+            <div><strong>Copy Application Number:</strong> Note your Application Number (e.g., <code>APP-2026-004821</code>) or click it to auto-fill the login box.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="down-flow-arrow">
+      <span class="arrow-circle">&#8595;</span>
+      <span>Next: Sign In using your Application Number</span>
+    </div>
+
+    <!-- STEP 2 -->
+    <section class="annotated-screen">
+      <div class="annotated-screen-header">
+        <div class="annotated-screen-title">
+          <span class="annotated-step-pill">Step 2</span>
+          <span>Sign In with Application Number (or Mobile Number)</span>
+        </div>
+        <code>Application No. / Mobile Tab</code>
+      </div>
+      <div class="annotated-body">
+        <div class="ui-mockup">
+          <div class="ui-mockup-topbar">
+            <span>Citizen / Voter Sign In</span>
+            <span class="ui-mockup-badge">2 Login Modes</span>
+          </div>
+          <div class="ui-mockup-tabs">
+            <span class="pointer-badge">1</span>
+            <div class="ui-mockup-tab active">Application No.</div>
+            <div class="ui-mockup-tab">Mobile Number</div>
+          </div>
+          <div class="ui-mockup-field highlight">
+            <span class="pointer-badge">2</span>
+            <span class="ui-mockup-label">Application Number</span>
+            <div><code>APP-2026-004821</code></div>
+          </div>
+          <div class="ui-mockup-field highlight">
+            <span class="pointer-badge">3</span>
+            <span class="ui-mockup-label">Password (Default on 1st Login = App No.)</span>
+            <div><code>APP-2026-004821</code></div>
+          </div>
+          <div class="ui-mockup-btn">
+            <span class="pointer-badge">4</span>
+            Sign In to Voter Portal
+          </div>
+        </div>
+        <div class="callout-legend">
+          <div class="callout-item">
+            <span class="inline-pointer">1</span>
+            <div><strong>Select Login Tab:</strong> First-time users use the <strong>Application No.</strong> tab. Returning users with a linked mobile can use <strong>Mobile Number</strong>.</div>
+          </div>
+          <div class="callout-item">
+            <span class="inline-pointer">2</span>
+            <div><strong>Enter Application Number:</strong> Type or paste your <code>APP-2026-XXXXXX</code> ID from Step 1.</div>
+          </div>
+          <div class="callout-item">
+            <span class="inline-pointer">3</span>
+            <div><strong>Enter Initial Password:</strong> On your first login, your default password is the <strong>exact same Application Number</strong>.</div>
+          </div>
+          <div class="callout-item">
+            <span class="inline-pointer">4</span>
+            <div><strong>Sign In:</strong> Click <strong>Sign In to Voter Portal</strong> to open the security password update prompt.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="down-flow-arrow">
+      <span class="arrow-circle">&#8595;</span>
+      <span>Next: Mandatory First-Time Password Change</span>
+    </div>
+
+    <!-- STEP 3 -->
+    <section class="annotated-screen">
+      <div class="annotated-screen-header">
+        <div class="annotated-screen-title">
+          <span class="annotated-step-pill">Step 3</span>
+          <span>Change Default Password (and Forgot Password OTP Reset)</span>
+        </div>
+        <code>Mandatory on 1st Login</code>
+      </div>
+      <div class="annotated-body">
+        <div class="ui-mockup">
+          <div class="ui-mockup-topbar">
+            <span>Change Your Password</span>
+            <span class="ui-mockup-badge">Required</span>
+          </div>
+          <div class="ui-mockup-field">
+            <span class="pointer-badge">1</span>
+            <span class="ui-mockup-label">Current Password</span>
+            <div><code>APP-2026-004821</code> (Your App No.)</div>
+          </div>
+          <div class="ui-mockup-field highlight">
+            <span class="pointer-badge">2</span>
+            <span class="ui-mockup-label">New Password (Min. 6 characters)</span>
+            <div><code>&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</code></div>
+          </div>
+          <div class="ui-mockup-field highlight">
+            <span class="pointer-badge">3</span>
+            <span class="ui-mockup-label">Confirm New Password</span>
+            <div><code>&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</code></div>
+          </div>
+          <div class="ui-mockup-btn success">
+            <span class="pointer-badge">4</span>
+            Update Password &amp; Continue
+          </div>
+        </div>
+        <div class="callout-legend">
+          <div class="callout-item">
+            <span class="inline-pointer">1</span>
+            <div><strong>Current Password:</strong> Enter your Application Number (the temporary password used in Step 2).</div>
+          </div>
+          <div class="callout-item">
+            <span class="inline-pointer">2</span>
+            <div><strong>New Password:</strong> Choose a private password (at least 6 characters).</div>
+          </div>
+          <div class="callout-item">
+            <span class="inline-pointer">3</span>
+            <div><strong>Confirm Password:</strong> Re-enter your new password exactly to confirm.</div>
+          </div>
+          <div class="callout-item">
+            <span class="inline-pointer">4</span>
+            <div><strong>Save &amp; Continue:</strong> Click <strong>Update Password</strong>. If you forget your password later, click <strong>"Forgot password?"</strong> on the login page to reset it via 10-digit Mobile OTP.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="down-flow-arrow">
+      <span class="arrow-circle">&#8595;</span>
+      <span>Next: Submit Aadhaar Verification to Unlock Profile Editing</span>
+    </div>
+
+    <!-- STEP 4 -->
+    <section class="annotated-screen">
+      <div class="annotated-screen-header">
+        <div class="annotated-screen-title">
+          <span class="annotated-step-pill">Step 4</span>
+          <span>Complete Aadhaar Identity Verification</span>
+        </div>
+        <code>Aadhaar Verification Tab</code>
+      </div>
+      <div class="annotated-body">
+        <div class="ui-mockup">
+          <div class="ui-mockup-topbar">
+            <span>Aadhaar Verification</span>
+            <span class="ui-mockup-badge">Action Req</span>
+          </div>
+          <div class="ui-mockup-field highlight">
+            <span class="pointer-badge">1</span>
+            <span class="ui-mockup-label">12-Digit Aadhaar Number</span>
+            <div><code>XXXX XXXX 4921</code></div>
+          </div>
+          <div class="ui-mockup-field highlight">
+            <span class="pointer-badge">2</span>
+            <span class="ui-mockup-label">Upload Aadhaar Card (JPG, PNG, or PDF)</span>
+            <div><code>aadhaar_front_back.pdf</code></div>
+          </div>
+          <div class="ui-mockup-btn">
+            <span class="pointer-badge">3</span>
+            Submit Verification
+          </div>
+          <div style="margin-top: 9px; font-size: 10.5px; display: flex; justify-content: space-between; align-items: center;">
+            <span>Status after upload:</span>
+            <span class="ui-mockup-badge verified">SUBMITTED / VERIFIED</span>
+          </div>
+        </div>
+        <div class="callout-legend">
+          <div class="callout-item">
+            <span class="inline-pointer">1</span>
+            <div><strong>Enter Aadhaar Number:</strong> Open the <strong>Aadhaar Verification</strong> tab (flagged with <em>Action Req</em>) and enter your 12-digit Aadhaar number.</div>
+          </div>
+          <div class="callout-item">
+            <span class="inline-pointer">2</span>
+            <div><strong>Upload Document:</strong> Attach a clear photo or PDF scan of your Aadhaar Card.</div>
+          </div>
+          <div class="callout-item">
+            <span class="inline-pointer">3</span>
+            <div><strong>Unlock Edit Profile:</strong> Submitting your Aadhaar unlocks the <strong>Edit Profile</strong> button under <em>My Profile &amp; Voter ID</em> so you can update mobile, email, address, occupation, and blood group.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="down-flow-arrow">
+      <span class="arrow-circle">&#8595;</span>
+      <span>Next: Access All 7 Voter Portal Services</span>
+    </div>
+
+    <!-- STEP 5 -->
+    <section class="annotated-screen">
+      <div class="annotated-screen-header">
+        <div class="annotated-screen-title">
+          <span class="annotated-step-pill">Step 5</span>
+          <span>Use Your Voter Dashboard, Grievances, Schemes &amp; Helplines</span>
+        </div>
+        <code>7 Portal Sections</code>
+      </div>
+      <div class="annotated-body">
+        <div class="ui-mockup">
+          <div class="ui-mockup-topbar">
+            <span>Voter Portal Navigation</span>
+            <span class="ui-mockup-badge verified">Active Session</span>
+          </div>
+          <div class="ui-sidebar-grid">
+            <div class="ui-nav-pill active">
+              <span class="pointer-badge">1</span>
+              <span>Dashboard Overview</span>
+            </div>
+            <div class="ui-nav-pill">
+              <span class="pointer-badge">2</span>
+              <span>My Profile &amp; Voter ID</span>
+            </div>
+            <div class="ui-nav-pill">
+              <span class="pointer-badge">3</span>
+              <span>Grievances &amp; Redressal</span>
+            </div>
+            <div class="ui-nav-pill">
+              <span class="pointer-badge">4</span>
+              <span>Welfare Schemes</span>
+            </div>
+            <div class="ui-nav-pill">
+              <span class="pointer-badge">5</span>
+              <span>Family Members</span>
+            </div>
+            <div class="ui-nav-pill">
+              <span class="pointer-badge">6</span>
+              <span>Emergency Helplines</span>
+            </div>
+          </div>
+        </div>
+        <div class="callout-legend">
+          <div class="callout-item">
+            <span class="inline-pointer">1</span>
+            <div><strong>Dashboard Overview:</strong> Check your Aadhaar verification status, constituency notices, and quick shortcuts.</div>
+          </div>
+          <div class="callout-item">
+            <span class="inline-pointer">2</span>
+            <div><strong>My Profile &amp; Voter ID:</strong> View EPIC ID, Booth No., Serial No., Section No., Ward, Polling Station, and click <strong>Edit Profile</strong> to update details.</div>
+          </div>
+          <div class="callout-item">
+            <span class="inline-pointer">3</span>
+            <div><strong>Grievances &amp; Redressal:</strong> Submit civic issues (water, roads, sanitation, power) and track status updates.</div>
+          </div>
+          <div class="callout-item">
+            <span class="inline-pointer">4</span>
+            <div><strong>Welfare Schemes:</strong> Browse active government schemes, apply for <strong>Self</strong> or a <strong>Family Member</strong>, and track progress in <em>My Applications</em>.</div>
+          </div>
+          <div class="callout-item">
+            <span class="inline-pointer">5</span>
+            <div><strong>Family Members:</strong> View household voters linked under your family record and verify their booth details.</div>
+          </div>
+          <div class="callout-item">
+            <span class="inline-pointer">6</span>
+            <div><strong>Emergency Helplines:</strong> View 24&times;7 Constituency Office, Police, Ambulance, Fire, and Women/Child helpline numbers.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <h2 class="section-heading">Quick Troubleshooting &amp; FAQ</h2>
+    <table class="faq-table">
+      <thead>
+        <tr>
+          <th style="width: 34%;">Question / Issue</th>
+          <th>Solution</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>I don't know my Application Number.</strong></td>
+          <td>Click <em>Search by EPIC (Voter ID)</em> on <code>/voter-portal</code> and enter your 10-character EPIC card number.</td>
+        </tr>
+        <tr>
+          <td><strong>What is my password on the first login?</strong></td>
+          <td>Your initial default password is your exact Application Number (e.g., <code>APP-2026-004821</code>). You will be asked to change it immediately.</td>
+        </tr>
+        <tr>
+          <td><strong>Why is the "Edit Profile" button locked?</strong></td>
+          <td>Submit your 12-digit Aadhaar Number and document scan in the <strong>Aadhaar Verification</strong> tab first.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <footer class="footer-note">
+      <span>Constituency Management Platform &mdash; Voter Portal User Manual</span>
+      <span>Portal URL: /voter-portal</span>
+    </footer>
+  </main>
+</body>
+</html>

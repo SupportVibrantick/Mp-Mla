@@ -138,6 +138,7 @@ export interface WebsiteData {
   slug: string;
   logoUrl?: string;
   status: WebsiteStatus;
+  visitCount?: number;
   primaryDomain?: string;
   themeConfig: {
     primaryColor: string;
