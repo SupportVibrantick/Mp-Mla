@@ -179,7 +179,7 @@ export function Sidebar({ collapsed, setCollapsed }: SidebarProps) {
       items: [
         { label: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
         {
-          label: "Reports",
+          label: "Reports and Statistics",
           icon: BarChart3,
           href: "/reports",
           module: "reports",

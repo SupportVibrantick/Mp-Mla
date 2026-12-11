@@ -84,15 +84,6 @@ const LANGUAGES = [
   { code: "kn", label: "ಕನ್ನಡ (Kannada)" },
   { code: "ml", label: "മലയാളം (Malayalam)" },
   { code: "pa", label: "ਪੰਜਾਬੀ (Punjabi)" },
-  { code: "es", label: "Español (Spanish)" },
-  { code: "fr", label: "Français (French)" },
-  { code: "de", label: "Deutsch (German)" },
-  { code: "pt", label: "Português (Portuguese)" },
-  { code: "ru", label: "Русский (Russian)" },
-  { code: "ja", label: "日本語 (Japanese)" },
-  { code: "ko", label: "한국어 (Korean)" },
-  { code: "zh-CN", label: "中文 (Chinese)" },
-  { code: "ar", label: "العربية (Arabic)" },
 ];
 
 // ─── Constants ───────────────────────────────────────────────────────────────

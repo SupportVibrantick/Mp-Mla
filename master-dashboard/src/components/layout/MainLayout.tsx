@@ -41,7 +41,7 @@ export function MainLayout({ children, title = "Dashboard" }: MainLayoutProps) {
         </main>
 
         <footer className="py-4 px-6 border-t border-border/40 text-center text-xs text-muted-foreground">
-          © {new Date().getFullYear()} {settings.brand_footer_text || "Vibrantick Infotech Solutions"}. All rights reserved.
+          © {new Date().getFullYear()} {settings.brand_footer_text || "Vibrantick Infotech Solutions"} | All rights reserved.
         </footer>
       </div>
     </div>

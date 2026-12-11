@@ -66,6 +66,7 @@ import {
   ToggleRight,
   Globe,
   Navigation,
+  ExternalLink,
 } from "lucide-react";
 
 const emptyRepForm = {
@@ -84,6 +85,7 @@ export default function ConstituencyDetailPage({ id }: { id: string }) {
   const [, navigate] = useLocation();
   const { data: res, isLoading } = useConstituency(id);
   const c = res?.data;
+  const [mapProvider, setMapProvider] = useState<"osm" | "google">("osm");
   const toggleMut = useToggleConstituency();
   const deleteMut = useDeleteConstituency();
 
@@ -1188,42 +1190,160 @@ export default function ConstituencyDetailPage({ id }: { id: string }) {
           <TabsContent value="map" className="mt-4">
             <Card className="border border-border/50 bg-card rounded-2xl shadow-sm">
               <CardContent className="p-6 space-y-6">
-                <h3 className="font-bold text-foreground text-sm border-b pb-2 flex items-center gap-2">
-                  <MapPin className="h-4 w-4 text-rose-500" /> Geographical Coordinates
-                </h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
-                  <div>
-                    <span className="text-muted-foreground font-semibold text-xs block">
-                      Latitude
-                    </span>
-                    <span className="text-foreground font-mono font-bold mt-1 block">
-                      {c.latitude || "Not Configured"}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground font-semibold text-xs block">
-                      Longitude
-                    </span>
-                    <span className="text-foreground font-mono font-bold mt-1 block">
-                      {c.longitude || "Not Configured"}
-                    </span>
-                  </div>
-                </div>
+                {(() => {
+                  const lat = Number(c.latitude);
+                  const lng = Number(c.longitude);
+                  const hasCoords =
+                    c.latitude !== null &&
+                    c.latitude !== undefined &&
+                    c.latitude !== "" &&
+                    c.longitude !== null &&
+                    c.longitude !== undefined &&
+                    c.longitude !== "" &&
+                    Number.isFinite(lat) &&
+                    Number.isFinite(lng);
+                  const locationQuery = encodeURIComponent(
+                    [c.name, c.district?.name, c.state, "India"]
+                      .filter(Boolean)
+                      .join(", "),
+                  );
+                  const osmUrl = hasCoords
+                    ? `https://www.openstreetmap.org/export/embed.html?bbox=${lng - 0.08}%2C${lat - 0.06}%2C${lng + 0.08}%2C${lat + 0.06}&layer=mapnik&marker=${lat}%2C${lng}`
+                    : "";
+                  const googleEmbedUrl = hasCoords
+                    ? `https://maps.google.com/maps?q=${lat},${lng}&z=13&output=embed`
+                    : `https://maps.google.com/maps?q=${locationQuery}&z=12&output=embed`;
+                  const externalMapsUrl = hasCoords
+                    ? `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`
+                    : `https://www.google.com/maps/search/?api=1&query=${locationQuery}`;
 
-                <div className="pt-4 border-t">
-                  <span className="text-muted-foreground font-semibold text-xs block mb-2">
-                    Boundary Data (GIS)
-                  </span>
-                  {c.boundary ? (
-                    <pre className="text-[10px] leading-relaxed bg-muted/30 p-4 rounded-xl border font-mono overflow-x-auto max-h-48 text-muted-foreground">
-                      {JSON.stringify(c.boundary, null, 2)}
-                    </pre>
-                  ) : (
-                    <p className="text-xs text-muted-foreground bg-muted/20 p-4 rounded-xl border border-dashed text-center">
-                      No GIS boundaries or polygon data defined for this constituency.
-                    </p>
-                  )}
-                </div>
+                  return (
+                    <>
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3">
+                        <h3 className="font-bold text-foreground text-sm flex items-center gap-2">
+                          <MapPin className="h-4 w-4 text-rose-500" /> Geographical Allocation &amp; Map
+                        </h3>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          {hasCoords && (
+                            <div className="inline-flex rounded-lg border bg-muted/40 p-0.5 text-xs">
+                              <button
+                                type="button"
+                                onClick={() => setMapProvider("osm")}
+                                className={cn(
+                                  "px-2.5 py-1 rounded-md font-medium transition-colors",
+                                  mapProvider === "osm"
+                                    ? "bg-background text-foreground shadow-xs"
+                                    : "text-muted-foreground hover:text-foreground",
+                                )}
+                              >
+                                Street Map
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setMapProvider("google")}
+                                className={cn(
+                                  "px-2.5 py-1 rounded-md font-medium transition-colors",
+                                  mapProvider === "google"
+                                    ? "bg-background text-foreground shadow-xs"
+                                    : "text-muted-foreground hover:text-foreground",
+                                )}
+                              >
+                                Google Map
+                              </button>
+                            </div>
+                          )}
+                          <a
+                            href={externalMapsUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted transition-colors"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5 text-primary" />
+                            <span>Open in Google Maps</span>
+                          </a>
+                        </div>
+                      </div>
+
+                      {/* Interactive Map Viewport */}
+                      <div className="overflow-hidden rounded-2xl border border-border bg-muted/20 shadow-inner">
+                        <iframe
+                          title={`${c.name} Constituency Map`}
+                          src={hasCoords && mapProvider === "osm" ? osmUrl : googleEmbedUrl}
+                          className="w-full h-[420px] border-0"
+                          loading="lazy"
+                          referrerPolicy="no-referrer-when-downgrade"
+                        />
+                      </div>
+
+                      {/* Coordinates & Allocation Summary */}
+                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 text-sm">
+                        <div className="rounded-xl border bg-muted/10 p-3">
+                          <span className="text-muted-foreground font-semibold text-[11px] uppercase block">
+                            Latitude
+                          </span>
+                          <span className="text-foreground font-mono font-bold mt-1 block">
+                            {c.latitude || "Not Set"}
+                          </span>
+                        </div>
+                        <div className="rounded-xl border bg-muted/10 p-3">
+                          <span className="text-muted-foreground font-semibold text-[11px] uppercase block">
+                            Longitude
+                          </span>
+                          <span className="text-foreground font-mono font-bold mt-1 block">
+                            {c.longitude || "Not Set"}
+                          </span>
+                        </div>
+                        <div className="rounded-xl border bg-muted/10 p-3">
+                          <span className="text-muted-foreground font-semibold text-[11px] uppercase block">
+                            Wards
+                          </span>
+                          <span className="text-foreground font-bold mt-1 block">
+                            {wards.length}
+                          </span>
+                        </div>
+                        <div className="rounded-xl border bg-muted/10 p-3">
+                          <span className="text-muted-foreground font-semibold text-[11px] uppercase block">
+                            Towns / Villages
+                          </span>
+                          <span className="text-foreground font-bold mt-1 block">
+                            {townVillages.length}
+                          </span>
+                        </div>
+                        <div className="rounded-xl border bg-muted/10 p-3">
+                          <span className="text-muted-foreground font-semibold text-[11px] uppercase block">
+                            Polling Stations
+                          </span>
+                          <span className="text-foreground font-bold mt-1 block">
+                            {pollingLocations.length}
+                          </span>
+                        </div>
+                        <div className="rounded-xl border bg-muted/10 p-3">
+                          <span className="text-muted-foreground font-semibold text-[11px] uppercase block">
+                            Booths
+                          </span>
+                          <span className="text-foreground font-bold mt-1 block">
+                            {booths.length}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="pt-4 border-t">
+                        <span className="text-muted-foreground font-semibold text-xs block mb-2">
+                          Boundary Data (GIS)
+                        </span>
+                        {c.boundary ? (
+                          <pre className="text-[10px] leading-relaxed bg-muted/30 p-4 rounded-xl border font-mono overflow-x-auto max-h-48 text-muted-foreground">
+                            {JSON.stringify(c.boundary, null, 2)}
+                          </pre>
+                        ) : (
+                          <p className="text-xs text-muted-foreground bg-muted/20 p-4 rounded-xl border border-dashed text-center">
+                            No GIS boundaries or polygon data defined for this constituency. Showing pinned location on map above.
+                          </p>
+                        )}
+                      </div>
+                    </>
+                  );
+                })()}
               </CardContent>
             </Card>
           </TabsContent>

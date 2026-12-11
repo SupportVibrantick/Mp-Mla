@@ -370,7 +370,7 @@ export default function Login() {
 
           {/* Copyright notice below card */}
           <p className="text-[11px] text-center text-slate-400 dark:text-slate-500 mt-2 sm:mt-2.5 font-medium">
-            © {new Date().getFullYear()} {settings.brand_footer_text || "Vibrantick Infotech Solutions"}. All rights reserved.
+            © {new Date().getFullYear()} {settings.brand_footer_text || "Vibrantick Infotech Solutions"} | All rights reserved.
           </p>
         </div>
       </div>
